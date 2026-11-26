@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>香港 · 维多利亚港 | 3D 实景</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="./src/hud.css">
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="load"><div class="ttl">维多利亚港<span>Victoria Harbour</span></div><div class="bar"><i id="load-bar"></i></div><div id="load-txt">正在加载…</div></div>
+
+<header id="title">
+  <h1>香港 · 维多利亚港</h1>
+  <p>Victoria Harbour · 依据 OpenStreetMap 真实轮廓与高程数据 1:1 重建</p>
+</header>
+
+<nav id="times" aria-label="时间"></nav>
+
+<nav id="cams" aria-label="机位"></nav>
+
+<aside id="info">
+  <button id="info-close" aria-label="关闭">×</button>
+  <h2 id="info-name"></h2>
+  <div id="info-en"></div>
+  <ul id="info-lines"></ul>
+</aside>
+
+<div id="corner"><span id="fps"></span><span id="stat"></span></div>
+<div id="toast"></div>
+<div id="hint">拖拽旋转 · 滚轮缩放 · 右键平移 · <b>点击建筑</b>查看信息 · <b>1–5</b> 切换机位 · <b>T</b> 切换昼夜 · <b>F</b> 自由飞行（WASD + Shift）· <b>H</b> 隐藏提示</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

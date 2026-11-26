@@ -1,0 +1,18 @@
+{
+  "name": "victoria-harbour",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Victoria Harbour (Hong Kong) - data-driven interactive 3D scene (three.js)",
+  "scripts": {
+    "start": "node server.mjs 8125",
+    "build": "node tools/build-dist.mjs",
+    "process": "node tools/process-osm.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

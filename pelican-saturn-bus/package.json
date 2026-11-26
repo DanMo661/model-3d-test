@@ -1,0 +1,17 @@
+{
+  "name": "pelican-saturn-bus",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A pelican driving a bus on Saturn's rings - interactive 3D scene (three.js)",
+  "scripts": {
+    "start": "node server.mjs",
+    "build": "node tools/build-dist.mjs"
+  },
+  "dependencies": {
+    "three": "0.170.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.0"
+  }
+}

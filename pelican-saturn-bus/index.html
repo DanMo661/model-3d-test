@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>鹈鹕巴士 · 星环线 — 交互式 3D</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --accent: #5ee6d8; --warm: #ffb862; --panel: rgba(8, 10, 24, 0.66); --line: rgba(255,255,255,0.12); }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: "Yu Gothic", "Meiryo", "Microsoft YaHei", "Noto Sans JP", system-ui, sans-serif; color: #eef2f8; }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; }
+  #hud > * { pointer-events: auto; }
+  #title { position: absolute; left: 22px; top: 18px; padding: 12px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; backdrop-filter: blur(8px); }
+  #title h1 { margin: 0; font-size: 22px; letter-spacing: 2px; color: #fff; text-shadow: 0 0 14px rgba(94,230,216,0.55); }
+  #title h1 small { font-size: 12px; color: var(--accent); margin-left: 8px; letter-spacing: 1px; }
+  #title p { margin: 4px 0 0; font-size: 12px; opacity: 0.8; }
+  #title p.hint { opacity: 0.6; }
+  #panel { position: absolute; left: 22px; bottom: 20px; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; backdrop-filter: blur(8px); display: flex; flex-direction: column; gap: 8px; min-width: 470px; }
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .lbl { width: 34px; font-size: 12px; opacity: 0.65; }
+  button { font: inherit; font-size: 12px; color: #eef2f8; background: rgba(255,255,255,0.08); border: 1px solid var(--line); border-radius: 8px; padding: 6px 11px; cursor: pointer; transition: all .15s; }
+  button:hover { background: rgba(255,255,255,0.16); }
+  button.on { background: rgba(94,230,216,0.2); border-color: rgba(94,230,216,0.7); color: #c8fff7; box-shadow: 0 0 10px rgba(94,230,216,0.25) inset; }
+  button.cam { background: rgba(120,140,255,0.12); border-color: rgba(140,160,255,0.35); }
+  button.cam:hover { background: rgba(120,140,255,0.25); }
+  button.warm { background: rgba(255,184,98,0.14); border-color: rgba(255,184,98,0.45); }
+  input[type=range] { width: 140px; accent-color: var(--accent); vertical-align: middle; }
+  input.sun { accent-color: var(--warm); width: 120px; }
+  .val { font-size: 12px; min-width: 44px; opacity: 0.85; font-variant-numeric: tabular-nums; }
+  .small { font-size: 11px; opacity: 0.6; }
+  #info { font-size: 12px; color: #ffd9a8; opacity: 0.9; letter-spacing: 0.3px; }
+  #tooltip { position: fixed; display: none; pointer-events: none; padding: 8px 11px; background: rgba(8,10,24,0.88); border: 1px solid rgba(94,230,216,0.6); border-radius: 10px; z-index: 10; max-width: 240px; }
+  #tt-label { font-size: 13px; font-weight: 600; color: #c8fff7; }
+  #tt-hint { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+  #toast { position: fixed; left: 50%; bottom: 36px; transform: translate(-50%, 16px); padding: 10px 18px; background: rgba(8,10,24,0.88); border: 1px solid rgba(94,230,216,0.6); border-radius: 12px; font-size: 14px; opacity: 0; transition: all .25s; pointer-events: none; z-index: 11; white-space: nowrap; }
+  #toast.show { opacity: 1; transform: translate(-50%, 0); }
+  #loading { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #000; z-index: 20; transition: opacity .6s; }
+  #loading.done { opacity: 0; pointer-events: none; }
+  #loading p { opacity: 0.7; letter-spacing: 1px; }
+  .spin { width: 42px; height: 42px; border: 3px solid rgba(94,230,216,0.25); border-top-color: var(--accent); border-radius: 50%; animation: sp 1s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+  body.hide-hud #hud, body.hide-hud #tooltip, body.hide-hud #toast { display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./node_modules/three/build/three.module.js", "three/addons/": "./node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud">
+  <div id="title">
+    <h1>鹈鹕巴士 · 星环线<small>PELICAN BUS on SATURN'S RINGS</small></h1>
+    <p>A环外沿 · r ≈ 136,690 km · 自动驾驶中</p>
+    <p class="hint">拖动旋转 · 滚轮缩放 · 右键平移 · WASD / 方向键 驾驶 · 空格 鸣笛 · 点击物件互动 · H 隐藏面板</p>
+  </div>
+  <div id="panel">
+    <div class="row"><span class="lbl">行驶</span><button id="btn-auto" class="tog">自动驾驶</button><button id="btn-horn" class="warm">鸣笛</button><input id="speed" type="range" min="0" max="120" value="80" title="目标车速"><span class="val" id="speed-val">80</span><span class="small">km/h</span></div>
+    <div class="row"><span class="lbl">太阳</span><span class="small">方位</span><input id="sun-az" class="sun" type="range" min="0" max="360" value="265"><span class="val" id="az-val">265°</span><span class="small">高度</span><input id="sun-el" class="sun" type="range" min="-20" max="30" value="20"><span class="val" id="el-val">20°</span><button id="btn-shadow" class="warm">驶入阴影</button></div>
+    <div class="row"><span class="lbl">相机</span><button id="cam-hero" class="cam">追尾</button><button id="cam-driver" class="cam">驾驶位</button><button id="cam-close" class="cam">鹈鹕特写</button><button id="cam-orbit" class="cam">环游</button><button id="cam-system" class="cam">土星系全景</button></div>
+    <div class="row"><span class="lbl">物件</span><button id="btn-lights">车头灯</button><button id="btn-door">车门</button><button id="btn-dest">目的地</button><button id="btn-bloom">眩光</button><button id="btn-sound">引擎声</button></div>
+    <div class="row small"><span id="fps">-- fps</span><span>快捷键：W/S 加减速 · A/D 转向 · 空格 鸣笛 · L 车灯 · O 车门 · P 自动驾驶 · 1-5 视角</span></div>
+    <div class="row"><span id="info">A环</span></div>
+  </div>
+</div>
+<div id="tooltip"><div id="tt-label"></div><div id="tt-hint"></div></div>
+<div id="toast"></div>
+<div id="loading"><div class="spin"></div><p>正在生成土星与环…</p></div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
