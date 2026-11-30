@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>模型 3D 测试 · 导航</title>
+<style>
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center;
+         background:#0b0e14; color:#e8e6e3; font-family:"Microsoft YaHei",system-ui,sans-serif; }
+  .wrap { text-align:center; padding:40px 20px; }
+  h1 { font-size:28px; font-weight:700; margin:0 0 8px; }
+  .sub { color:#8b949e; font-size:14px; margin-bottom:36px; }
+  .grid { display:flex; gap:20px; flex-wrap:wrap; justify-content:center; }
+  a.card { display:block; width:260px; padding:24px 20px; border-radius:14px; text-decoration:none;
+           color:#e8e6e3; background:#161b22; border:1px solid #30363d; transition:transform .15s, border-color .15s; }
+  a.card:hover { transform:translateY(-4px); border-color:#2563eb; }
+  .card .ico { font-size:40px; margin-bottom:12px; }
+  .card .name { font-size:18px; font-weight:600; margin-bottom:8px; }
+  .card .desc { font-size:13px; color:#8b949e; line-height:1.6; }
+  .note { margin-top:32px; font-size:12px; color:#6e7681; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>模型 3D 测试</h1>
+  <div class="sub">GLM-5.4 生成的 three.js 交互场景 · 单文件构建版，双击即玩、全程离线</div>
+  <div class="grid">
+    <a class="card" href="hoshino-mart-3d/dist/hoshino-mart.html">
+      <div class="ico">🌧️</div>
+      <div class="name">ほしのマート · 雨夜便利店</div>
+      <div class="desc">日式便利店街角 1:1：物理光照、湿地反射、GPU 雨丝与涟漪</div>
+    </a>
+    <a class="card" href="pelican-saturn-bus/dist/pelican-saturn-bus.html">
+      <div class="ico">🦩</div>
+      <div class="name">鹈鹕巴士 · 星环线</div>
+      <div class="desc">鹈鹕开巴士行驶在土星 A 环最外沿，真实比例，基勒环缝透空</div>
+    </a>
+    <a class="card" href="victoria-harbour/index.html">
+      <div class="ico">🏙️</div>
+      <div class="name">维多利亚港 · 实景</div>
+      <div class="desc">OSM 真实轮廓 1:1 重建（需先 npm install 并启动本地服务）</div>
+    </a>
+  </div>
+  <div class="note">改了源码后：在各项目目录 npm run build 重新生成 dist 单文件</div>
+</div>
+</body>
+</html>

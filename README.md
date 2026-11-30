@@ -1,4 +1,4 @@
-﻿# 模型 3D 测试
+# 模型 3D 测试
 
 三个 three.js 交互式 3D 场景 demo，**全部由 GLM-5.4 生成**：程序化纹理、零外部素材、本地直开。
 
@@ -18,7 +18,14 @@
 
 ## 运行
 
-零依赖零构建：`node_modules/dist/data/ref` 不入库。前两个场景**双击 index.html 即可玩**；victoria-harbour 需 `npm install && node server.mjs` 后访问本地服务（或按其 README）。
+`node_modules/dist/data/ref` 不入库（dist 构建产物本地生成）。
+
+- **双击玩**：打开本仓库根的 `index.html` 导航页，或直接双击各项目的单文件构建版
+  - `hoshino-mart-3d/dist/hoshino-mart.html`（852KB，全内联，file:// 直开）
+  - `pelican-saturn-bus/dist/pelican-saturn-bus.html`（615KB，同上）
+- **开发模式**：源码 `index.html` 用的是 ES Module + importmap，`file://` 协议下会被浏览器 CORS 拦截（表现就是加载页无限转圈），必须起本地服务：`npm install && npm start`（node server.mjs）
+- **重新构建单文件**：`npm run build`（esbuild 全内联，产物写进 dist/）
+- **victoria-harbour**：模块化工程，需 `npm install && node server.mjs` 后访问本地服务（OSM 数据不入库，见其 README）
 
 ## Tags
 
