@@ -9,9 +9,10 @@ export const BUS_R_KM = 136690;              // the bus drives along the very ou
 export const BUS_R = BUS_R_KM * KM;          // 13669 units from Saturn's centre
 export const EDGE_KM = 136775;               // outer edge of the A ring  (8.5 m outward of the bus)
 export const KEELER_KM = 136505, KEELER_HALF_KM = 21;   // Keeler gap (18.5 m inward, 4.2 m wide)
+export const GAP_Z0 = (BUS_R_KM - (KEELER_KM + KEELER_HALF_KM)) * KM, GAP_Z1 = (BUS_R_KM - (KEELER_KM - KEELER_HALF_KM)) * KM;   // the gap in scene z: 16.4 .. 20.6
 export const FRING_KM = 140180;              // the thin F ring, 3,490 km further out
 export const RING_THICK = 1.0;               // visible slab thickness at edges (10 m)
-export const LANE_MIN = -5.5, LANE_MAX = 14; // steerable band (units)
+export const LANE_MIN = -5.5, LANE_MAX = 150; // steerable band (units): from the void edge, across the Keeler gap, deep into the broad A ring
 export const RING_IN_KM = 66900, RING_OUT_KM = 141500;
 export const SATURN_POS = new THREE.Vector3(0, 0, BUS_R);   // Saturn is to the bus's right (+Z)
 

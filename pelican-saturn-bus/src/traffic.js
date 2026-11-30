@@ -1,20 +1,22 @@
 // Things passing by on the ring (treadmill frame: the bus stays at the origin, the ground scrolls −X),
 // floating ice shards, wheel tracks and ice dust.
-// Layout across the lane (z):  void  < −8.5  |  edge  |  lane −5.5..14  |  Keeler gap 16.4..20.6  |  broad A ring > 20.6
+// Layout across the lane (z):  void  < −8.5  |  edge  |  drivable band −5.5..150 (the Keeler gap 16.4..20.6 lies inside it and can be crossed)  |  layby with the stops > 150
 import * as THREE from 'three';
-import { textTexture, EDGE_KM, KEELER_KM, KEELER_HALF_KM, BUS_R_KM, KM } from './profile.js';
+import { textTexture, EDGE_KM, GAP_Z0, GAP_Z1, BUS_R_KM, KM, LANE_MIN, LANE_MAX } from './profile.js';
 
-const EDGE_Z = (BUS_R_KM - EDGE_KM) * KM;                                   // −8.85
-const GAP_Z0 = (BUS_R_KM - (KEELER_KM + KEELER_HALF_KM)) * KM, GAP_Z1 = (BUS_R_KM - (KEELER_KM - KEELER_HALF_KM)) * KM;   // 16.4 .. 20.6
+const EDGE_Z = (BUS_R_KM - EDGE_KM) * KM;                                   // −8.5
 
 export function buildTraffic(parent) {
   const g = new THREE.Group(); g.name = 'traffic'; parent.add(g);
   const sub = { rocks: new THREE.Group(), furniture: new THREE.Group(), tracks: new THREE.Group(), dust: new THREE.Group(), shards: new THREE.Group() };
   for (const k of Object.keys(sub)) { sub[k].name = 'traffic-' + k; g.add(sub[k]); }
   const api = { group: g, sub, interactives: [], speed: 0 };
-  const safeZ = (z) => { if (z < -4.5) z = -3.5 + Math.random() * 2; if (z > GAP_Z0 - 1 && z < GAP_Z1 + 1) z += 6; return z; };
 
-  /* ---------- ice boulders (only where there is ring material) ---------- */
+  /* ---------- ice boulders: spread over the whole drivable band; no rock may ever jump while in view ---------- */
+  // Predictive clearance: a rock ahead of the bumper (x 8..70) inside the bus's corridor (|dz| < CLEAR_Z + radius) shrinks to nothing
+  // over SHRINK_T seconds and is recycled far ahead (x ≥ 170), where it grows back in over GROW_T seconds. Coordinates are never snapped.
+  const CLEAR_Z = 7, CLEAR_X0 = 8, CLEAR_X1 = 70, SHRINK_T = 0.4, GROW_T = 1.2;
+
   const rockGeo = new THREE.IcosahedronGeometry(1, 2);
   {
     const p = rockGeo.attributes.position, v = new THREE.Vector3();
@@ -26,21 +28,23 @@ export function buildTraffic(parent) {
     rockGeo.computeVertexNormals();
   }
   const iceMat = new THREE.MeshStandardMaterial({ color: 0xe6edf3, roughness: 0.3, metalness: 0.04, flatShading: true });
-  const N_SMALL = 60, N_BIG = 5, N = N_SMALL + N_BIG;
+  const N_SMALL = 90, N_BIG = 5, N = N_SMALL + N_BIG;
   const rocks = new THREE.InstancedMesh(rockGeo, iceMat, N); rocks.castShadow = true; rocks.receiveShadow = true; sub.rocks.add(rocks);
   const data = [];
   const spawn = (i, initial) => {
     const big = i >= N_SMALL, s = big ? 3.5 + Math.random() * 3 : 0.3 + Math.pow(Math.random(), 2) * 1.8;
-    const z = big ? GAP_Z1 + 4 + Math.random() * 120 : (Math.random() < 0.7 ? -4 + Math.random() * 18 : GAP_Z1 + 2 + Math.random() * 120);
-    const x = initial ? (Math.random() - 0.5) * 340 : 170 + Math.random() * 70;
-    data[i] = { x, z, s, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, alive: true, rebirth: 0 };
+    const z = big ? GAP_Z1 + 4 + Math.random() * 120 : (LANE_MIN - 2) + Math.random() * (LANE_MAX - LANE_MIN + 10);   // uniform over the whole band: density per area, not per unit length
+    let x = initial ? (Math.random() - 0.5) * 340 : 170 + Math.random() * 70;
+    if (initial && Math.abs(x) < 9 && Math.abs(z - 4) < 10) x = (x < 0 ? -1 : 1) * (9 + Math.random() * 20);   // never start inside the bus (it starts at z = 4)
+    // k = scale factor (1 full, 0 gone), dk = its rate of change: a (re)spawned rock grows in instead of popping
+    data[i] = { x, z, s, rx: Math.random() * 6, ry: Math.random() * 6, rz: Math.random() * 6, alive: true, rebirth: 0, k: initial ? 1 : 0, dk: initial ? 0 : 1 / GROW_T };
   };
   for (let i = 0; i < N; i++) spawn(i, true);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sc = new THREE.Vector3(), pos = new THREE.Vector3();
   const writeRock = (i) => {
-    const d = data[i];
-    if (!d.alive) { m4.makeScale(0.0001, 0.0001, 0.0001); rocks.setMatrixAt(i, m4); return; }
-    e.set(d.rx, d.ry, d.rz); q.setFromEuler(e); pos.set(d.x, d.s * 0.4, d.z); sc.set(d.s, d.s * (0.72 + 0.28 * Math.abs(Math.sin(d.rx))), d.s);
+    const d = data[i], k = d.alive ? d.k * d.k * (3 - 2 * d.k) : 0, s = d.s * k;
+    if (k < 1e-3) { m4.makeScale(0.0001, 0.0001, 0.0001); rocks.setMatrixAt(i, m4); return; }
+    e.set(d.rx, d.ry, d.rz); q.setFromEuler(e); pos.set(d.x, s * 0.4, d.z); sc.set(s, s * (0.72 + 0.28 * Math.abs(Math.sin(d.rx))), s);
     m4.compose(pos, q, sc); rocks.setMatrixAt(i, m4);
   };
   for (let i = 0; i < N; i++) writeRock(i);
@@ -71,16 +75,18 @@ export function buildTraffic(parent) {
     markers.push(grp);
     api.interactives.push({ object: plate, id: 'marker', label: '环沿警示桩', hint: 'A环外沿 · 再往外 9 米就是虚空' });
   }
+  /* gap-edge delineators: short and sparse, so the Keeler gap reads as something you can drive across, not as a wall */
   const posts = [];
-  for (let i = 0; i < 24; i++) {
-    const grp = new THREE.Group(); grp.position.set(-168 + i * 28, 0, GAP_Z0 - 1.6); sub.furniture.add(grp);
-    add(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6), white, 0, 0.5, 0, { parent: grp });
-    add(new THREE.CylinderGeometry(0.032, 0.032, 0.12, 6), red, 0, 0.86, 0, { parent: grp });
+  for (let i = 0; i < 12; i++) {
+    const grp = new THREE.Group(); grp.position.set(-168 + i * 56, 0, GAP_Z0 - 1.6); sub.furniture.add(grp);
+    add(new THREE.CylinderGeometry(0.03, 0.035, 0.42, 6), white, 0, 0.21, 0, { parent: grp });
+    add(new THREE.CylinderGeometry(0.032, 0.032, 0.1, 6), red, 0, 0.36, 0, { parent: grp });
     posts.push(grp);
   }
+  /* bus stops in a layby at the inner end of the band, clear of the drivable z range */
   const stops = [];
   for (let i = 0; i < 2; i++) {
-    const grp = new THREE.Group(); grp.position.set(-220 + i * 450, 0, GAP_Z1 + 4.5); sub.furniture.add(grp);
+    const grp = new THREE.Group(); grp.position.set(-220 + i * 450, 0, LANE_MAX + 4.5); sub.furniture.add(grp);
     add(new THREE.CylinderGeometry(0.04, 0.05, 3.0, 8), steel, 0, 1.5, 0, { parent: grp });
     const signMat = new THREE.MeshStandardMaterial({ map: textTexture(256, 256, (ctx, w, h) => { ctx.fillStyle = '#1f56c9'; ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 8; ctx.stroke(); ctx.fillStyle = '#fff'; ctx.fillRect(82, 86, 92, 62); ctx.fillStyle = '#1f56c9'; ctx.fillRect(90, 94, 76, 26); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(104, 156, 12, 0, Math.PI * 2); ctx.arc(152, 156, 12, 0, Math.PI * 2); ctx.fill(); }), roughness: 0.5 });
     const sign = add(new THREE.CylinderGeometry(0.42, 0.42, 0.03, 32), [white, signMat, signMat], 0, 2.9, 0, { parent: grp });
@@ -139,9 +145,17 @@ export function buildTraffic(parent) {
     const v = st.speed; api.speed = v;
     for (let i = 0; i < N; i++) {
       const d = data[i]; d.x -= v * dt;
-      if (!d.alive) { d.rebirth -= dt; if (d.rebirth <= 0 && d.x < -150) spawn(i, false); continue; }
-      if (d.x < -190) { spawn(i, false); }
-      else if (Math.abs(d.x) < 12 && Math.abs(d.z - st.z) < 7 && d.s < 4) { d.z = safeZ(d.z > st.z ? d.z + 12 : d.z - 12); }   // keep the lane clear
+      if (!d.alive) { d.rebirth -= dt; if (d.rebirth <= 0 && d.x < -150) spawn(i, false); continue; }   // dead rocks stay invisible; they only respawn behind / far ahead
+      if (d.x < -190) spawn(i, false);   // out of sight behind: recycle at the far end (grows back in there)
+      else {
+        const dz = Math.abs(d.z - st.z);
+        if (d.dk === 0 && d.x - d.s > CLEAR_X0 && d.x < CLEAR_X1 && dz < CLEAR_Z + d.s) d.dk = -1 / SHRINK_T;   // predictive clearance: ahead of the bumper, in the bus's corridor → shrink smoothly
+        if (d.x - d.s < 5.8 && d.x + d.s > -5.8 && dz < d.s + 1.1) {   // touching the bus: only when the player steers in at the last moment
+          if (d.s < 4) { api.shatter(i, v); if (st.hit) st.hit(d.s); continue; }
+          if (d.dk === 0) d.dk = -1 / SHRINK_T;   // big ones never shatter
+        }
+        if (d.dk !== 0) { d.k += d.dk * dt; if (d.dk < 0 && d.k <= 0) spawn(i, false); else if (d.k >= 1) { d.k = 1; d.dk = 0; } }   // shrunk away → recycled far ahead (k 0, growing); fully grown → stop
+      }
       writeRock(i);
     }
     rocks.instanceMatrix.needsUpdate = true;
@@ -153,7 +167,7 @@ export function buildTraffic(parent) {
     }
     shards.instanceMatrix.needsUpdate = true;
     markers.forEach((m) => { m.position.x -= v * dt; if (m.position.x < -190) m.position.x += 12 * 55; });
-    posts.forEach((m) => { m.position.x -= v * dt; if (m.position.x < -190) m.position.x += 24 * 28; });
+    posts.forEach((m) => { m.position.x -= v * dt; if (m.position.x < -190) m.position.x += 12 * 56; });
     stops.forEach((m) => { m.position.x -= v * dt; if (m.position.x < -260) m.position.x += 900; });
     if (st.dist - lastRec > 0.5 || lastRec < -1e8) {
       lastRec = st.dist; history.pop(); history.unshift({ gx: st.dist - 2.4, z: st.z, yaw: st.yaw });
@@ -186,5 +200,6 @@ export function buildTraffic(parent) {
   api.puff = (p) => { const v = api.speed; for (let k = 0; k < 320; k++) { const a = Math.random() * Math.PI * 2, r = 2 + Math.random() * 7; emit(p.x + (Math.random() - 0.5) * 0.6, 0.05, p.z + (Math.random() - 0.5) * 0.6, Math.cos(a) * r - v, 1.5 + Math.random() * 6, Math.sin(a) * r, 1.4 + Math.random() * 2.0, 0.3 + Math.random() * 0.6); } };
   api.shatter = (instanceId, speed) => { const d = data[instanceId]; if (!d || !d.alive) return false; d.alive = false; d.rebirth = 6; writeRock(instanceId); rocks.instanceMatrix.needsUpdate = true;
     for (let k = 0; k < 140; k++) { const a = Math.random() * Math.PI * 2, b = (Math.random() - 0.3) * Math.PI, r = 3 + Math.random() * 9; emit(d.x, d.s * 0.4 + Math.random() * d.s * 0.5, d.z, Math.cos(a) * Math.cos(b) * r - speed, Math.sin(b) * r, Math.sin(a) * Math.cos(b) * r, 1.6 + Math.random() * 2.4, 0.3 + Math.random() * 0.6 * Math.min(2, d.s)); } return true; };
+  api.rockData = data; api.firstBig = N_SMALL;   // read-only handles for the self-test / headless checks
   return api;
 }

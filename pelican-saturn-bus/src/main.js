@@ -9,7 +9,7 @@ import { buildSaturn } from './saturn.js';
 import { buildBus, DESTINATIONS } from './bus.js';
 import { buildPelican } from './pelican.js';
 import { buildTraffic } from './traffic.js';
-import { SATURN_POS, BUS_R_KM, KM, LANE_MIN, LANE_MAX, EDGE_KM, KEELER_KM, textTexture } from './profile.js';
+import { SATURN_POS, BUS_R_KM, KM, LANE_MIN, LANE_MAX, EDGE_KM, GAP_Z0, GAP_Z1, textTexture } from './profile.js';
 import { Interactions, toast } from './interact.js';
 
 const params = new URLSearchParams(location.search);
@@ -61,8 +61,11 @@ const traffic = buildTraffic(scene);
 const sunState = { az: num('saz', 265), el: num('sel', 20) };
 const _dir = new THREE.Vector3();
 function sunDir(out = _dir) { const a = THREE.MathUtils.degToRad(sunState.az), e = THREE.MathUtils.degToRad(sunState.el); return out.set(Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e)); }
-function applySun() { const d = sunDir(); saturn.setSun(d); sun.position.copy(d).multiplyScalar(220); sun.target.position.set(0, 0, 0); envSun.position.copy(d).multiplyScalar(50); envDirty = true; }
+function applySun() { const d = sunDir(); saturn.setSun(d); sun.position.copy(sun.target.position).addScaledVector(d, 220); envSun.position.copy(d).multiplyScalar(50); envDirty = true; }
 applySun(); refreshEnv();
+
+/* ---------- driving state (declared here: camera presets and the shadow frustum are placed relative to the bus) ---------- */
+const drive = { kmh: num('kmh', 80), target: 80, z: 4, steer: 0, dist: 0, accel: 0, braking: false, auto: true, bump: 0, bumpT: 3, yaw: 0, t: 0, wasGap: false, gapHint: false };
 
 /* ---------- camera ---------- */
 const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.25, 250000);
@@ -78,7 +81,7 @@ const PRESETS = {
   system: { pos: new THREE.Vector3(-9000, 10500, -22000), tgt: SATURN_POS.clone(), fov: 45 },
 };
 const PRESET_NAMES = { hero: '追尾视角', driver: '驾驶位', close: '鹈鹕特写', orbit: '环游', system: '土星系全景' };
-let flight = null, activePreset = 'hero';
+let flight = null, activePreset = 'hero', camZ = drive.z;   // camZ: the bus z the current camera frame is glued to
 const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
 function setControlMode(p) { controls.minDistance = p.fp ? 0.01 : 2.5; controls.maxDistance = p.fp ? 0.2 : 90000; controls.enableZoom = !p.fp; controls.autoRotate = !!p.auto; fpMode = !!p.fp; }
 let fpMode = false;
@@ -90,8 +93,10 @@ function followBus() {   // first-person camera rides with the bus (which change
 }
 function applyPreset(name, instant = false) {
   const p = PRESETS[name]; activePreset = name; controls.autoRotate = false;
-  if (instant) { camera.position.copy(p.pos); controls.target.copy(p.tgt); camera.fov = p.fov; camera.updateProjectionMatrix(); setControlMode(p); controls.update(); return; }
-  flight = { t: 0, dur: controls.target.distanceTo(SATURN_POS) < 1000 || name === 'system' ? 2.6 : 1.5, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), fromFov: camera.fov, toPos: p.pos, toTgt: p.tgt, toFov: p.fov, p };
+  const dz = name === 'system' ? 0 : drive.z - 4, toPos = p.pos.clone(), toTgt = p.tgt.clone();   // poses are framed for the bus at z ≈ 4: keep them relative to the bus wherever it is in the band
+  toPos.z += dz; toTgt.z += dz; camZ = drive.z;
+  if (instant) { flight = null; camera.position.copy(toPos); controls.target.copy(toTgt); camera.fov = p.fov; camera.updateProjectionMatrix(); setControlMode(p); controls.update(); return; }   // an instant preset supersedes a running flight
+  flight = { t: 0, dur: controls.target.distanceTo(SATURN_POS) < 1000 || name === 'system' ? 2.6 : 1.5, fromPos: camera.position.clone(), fromTgt: controls.target.clone(), fromFov: camera.fov, toPos, toTgt, toFov: p.fov, p };
 }
 function flyTo(name) { applyPreset(name); toast('视角：' + PRESET_NAMES[name]); }
 controls.addEventListener('start', () => { flight = null; activePreset = null; controls.autoRotate = false; });
@@ -127,14 +132,14 @@ const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), nu
 composer.addPass(bloom); composer.addPass(new OutputPass());
 
 /* ---------- driving model ---------- */
-const drive = { kmh: num('kmh', 80), target: 80, z: 4, steer: 0, dist: 0, accel: 0, braking: false, auto: true, bump: 0, bumpT: 3, yaw: 0, t: 0 };
 const keys = {};
 function setAuto(on) { drive.auto = on; if (on) drive.target = 80; setOn('btn-auto', on); }
 function updateDrive(dt) {
   drive.t += dt;
   const manual = (keys['d'] || keys['arrowright'] ? 1 : 0) - (keys['a'] || keys['arrowleft'] ? 1 : 0);
   if (manual !== 0 && drive.auto) setAuto(false);
-  if (drive.auto) { const zt = 4 + 3 * Math.sin(drive.t * 0.13) + 1.2 * Math.sin(drive.t * 0.41); drive.steer += (THREE.MathUtils.clamp((zt - drive.z) * 0.06, -0.4, 0.4) - drive.steer) * Math.min(1, dt * 2); }
+  // auto-drive roams the whole band (z −4..148) with smooth lane changes; it crosses the Keeler gap on the way
+  if (drive.auto) { const zt = 72 - 68 * Math.cos(drive.t * 0.035) + 6 * Math.sin(drive.t * 0.13) + 2 * Math.sin(drive.t * 0.41); drive.steer += (THREE.MathUtils.clamp((zt - drive.z) * 0.06, -0.4, 0.4) - drive.steer) * Math.min(1, dt * 2); }
   else drive.steer += (manual * 0.9 - drive.steer) * Math.min(1, dt * 5);
   if (!drive.auto) {
     if (keys['w'] || keys['arrowup']) drive.target = Math.min(120, drive.target + 45 * dt);
@@ -148,6 +153,10 @@ function updateDrive(dt) {
   const nz = drive.z + drive.steer * 6.5 * Math.min(1, v / 8) * dt;
   if (nz < LANE_MIN || nz > LANE_MAX) { drive.bump = Math.max(drive.bump, 0.5); }      // rumble strip at the lane limits
   drive.z = THREE.MathUtils.clamp(nz, LANE_MIN, LANE_MAX);
+  const inGap = drive.z > GAP_Z0 && drive.z < GAP_Z1;   // the Keeler gap is crossable: a hop dropping in and climbing out, a light rumble while inside
+  if (inGap !== drive.wasGap) { drive.bump = Math.max(drive.bump, inGap ? 1.2 : 0.8); if (inGap && !drive.gapHint) { drive.gapHint = true; toast('穿过基勒环缝 · 颠一下就到宽阔的 A 环主带了，整片冰原都能开', 3600); } }
+  if (inGap) drive.bump = Math.max(drive.bump, 0.3);
+  drive.wasGap = inGap;
   drive.yaw = -drive.steer * 0.1;
   drive.dist += v * dt;
   drive.bumpT -= dt * (0.3 + v / 8);
@@ -252,20 +261,25 @@ let ready = false, frames = 0, lastFps = performance.now(), lastInfo = 0;
 const tmpV = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, clock.getDelta()), t = clock.elapsedTime;
+  const dz = drive.z - camZ; camZ = drive.z;   // the camera frame rides along with the bus across the wide band
+  const follow = activePreset !== 'system';
   if (flight) {
     flight.t += dt; const k = ease(Math.min(1, flight.t / flight.dur));
+    if (follow) { flight.fromPos.z += dz; flight.toPos.z += dz; flight.fromTgt.z += dz; flight.toTgt.z += dz; }
     camera.position.lerpVectors(flight.fromPos, flight.toPos, k);
     controls.target.lerpVectors(flight.fromTgt, flight.toTgt, k);
     camera.fov = flight.fromFov + (flight.toFov - flight.fromFov) * k; camera.updateProjectionMatrix();
     camera.lookAt(controls.target);
     if (flight.t >= flight.dur) { setControlMode(flight.p); flight = null; controls.update(); }
-  } else { if (fpMode) followBus(); controls.update(); }
+  } else { if (fpMode) followBus(); else if (follow) { camera.position.z += dz; controls.target.z += dz; } controls.update(); }
   updateDrive(dt);
   const v = drive.kmh / 3.6;
   bus.update(dt, { ...drive, speed: v });
   pelican.update(dt, { t, speed: v, steer: drive.steer, bump: drive.bump });
-  traffic.update(dt, { speed: v, z: drive.z, dist: drive.dist, yaw: drive.yaw });
+  // hit(s): the bus ran over a small rock (only possible when steered into one at the last moment) → jolt + a little speed loss
+  traffic.update(dt, { speed: v, z: drive.z, dist: drive.dist, yaw: drive.yaw, hit: (s) => { const loss = 3 + 3 * s; drive.bump = Math.max(drive.bump, 0.5 + 0.3 * s); drive.kmh = Math.max(0, drive.kmh - loss); drive.target = Math.max(0, drive.target - loss); } });
   saturn.U.uScroll.value = -drive.dist;
+  sun.target.position.z = drive.z; sun.position.copy(sun.target.position).addScaledVector(sunDir(), 220);   // the ±42 shadow frustum rides with the bus
   sun.intensity = SUN_I * saturn.sunlightAt(tmpV.set(0, 1.5, drive.z));
   if (envDirty && performance.now() - envLast > 150) refreshEnv();
   const far = camera.position.length() > 2500;
@@ -278,7 +292,7 @@ renderer.setAnimationLoop(() => {
   composer.render(dt);
   frames++; const now = performance.now();
   if (now - lastFps > 1000) { const f = $('fps'); if (f) f.textContent = Math.round(frames * 1000 / (now - lastFps)) + ' fps'; frames = 0; lastFps = now; }
-  if (now - lastInfo > 250) { lastInfo = now; const i = $('info'); if (i) i.textContent = `A环外沿 · r = ${fmt(BUS_R_KM - drive.z / KM)} km · ${Math.round(drive.kmh)} km/h · 太阳 方位 ${Math.round(sunState.az)}° 高度 ${Math.round(sunState.el)}°`; }
+  if (now - lastInfo > 250) { lastInfo = now; const i = $('info'); if (i) i.textContent = `${drive.z > GAP_Z1 ? 'A环主带' : drive.z > GAP_Z0 ? '基勒环缝' : 'A环外沿'} · r = ${fmt(BUS_R_KM - drive.z / KM)} km · ${Math.round(drive.kmh)} km/h · 太阳 方位 ${Math.round(sunState.az)}° 高度 ${Math.round(sunState.el)}°`; }
   if (!ready) { ready = true; $('loading').classList.add('done'); }
 });
 window.addEventListener('error', (e) => console.error('[runtime]', e.message));
@@ -301,13 +315,14 @@ window.__diag = () => {
 if (params.get('test') === '1') {
   const report = [];
   const step = (name, fn) => { try { const r = fn(); report.push(name + ':' + (r === undefined ? 'ok' : r)); } catch (e) { report.push(name + ':ERR ' + (e && e.message)); console.error('[TEST]', name, e); } };
+  window.__rockData = traffic.rockData; window.__drive = drive;   // handles for headless checks (rock jumps, lane / gap crossing)
   setTimeout(() => {
     for (const id of ['pelican', 'horn', 'destination', 'door', 'headlights', 'saturn', 'sun', 'marker', 'stop', 'wheel', 'fring']) step(id, () => actions.perform(id, { hint: 'x' }, { point: new THREE.Vector3(2, 0, 0), instanceId: 0 }));
     step('ring', () => actions.perform('ring', {}, { point: new THREE.Vector3(6, 0, 2) })); step('rock', () => actions.perform('rock', {}, { instanceId: 3 }));
-    step('shatterBig', () => traffic.shatter(60, 20));
-    setAuto(false); keys['d'] = true; step('steerRight', () => 'ok');
-    setTimeout(() => { keys['d'] = false; keys['s'] = true; }, 1500);
-    setTimeout(() => { keys['s'] = false; setAuto(true); step('lane', () => `z=${drive.z.toFixed(1)} kmh=${drive.kmh.toFixed(0)}`); }, 3000);
+    step('shatterBig', () => traffic.shatter(traffic.firstBig, 20));
+    setAuto(false); keys['d'] = true; step('steerRight', () => 'ok');   // ~2.8 s to the right: from z = 4 across the Keeler gap
+    setTimeout(() => { keys['d'] = false; keys['s'] = true; }, 2800);
+    setTimeout(() => { keys['s'] = false; setAuto(true); step('lane', () => `z=${drive.z.toFixed(1)} kmh=${drive.kmh.toFixed(0)} gapHint=${drive.gapHint}`); }, 4000);
     $('btn-horn').click(); $('btn-door').click(); $('btn-dest').click(); $('cam-driver').click();
     setTimeout(() => { applyPreset('driver', true); }, 3000);   // instant (frame-based flights don't advance under headless virtual time)
     setTimeout(() => { step('driverFp', () => `minD=${controls.minDistance} zoom=${controls.enableZoom} tgt=${controls.target.distanceTo(camera.position).toFixed(2)}`); applyPreset('hero', true); }, 4500);
