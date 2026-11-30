@@ -18,11 +18,11 @@
 
 ## 运行
 
-`node_modules/dist/data/ref` 不入库（dist 构建产物本地生成）。
+`node_modules/data/ref` 不入库；两个可玩场景的 `dist/` 单文件版**随仓库提交**（它就是双击入口），改完源码 `npm run build` 后记得一起提交。
 
 - **双击玩**：打开本仓库根的 `index.html` 导航页，或直接双击各项目的单文件构建版
-  - `hoshino-mart-3d/dist/hoshino-mart.html`（852KB，全内联，file:// 直开）
-  - `pelican-saturn-bus/dist/pelican-saturn-bus.html`（615KB，同上）
+  - `hoshino-mart-3d/dist/hoshino-mart.html`（约 850KB，全内联，file:// 直开）
+  - `pelican-saturn-bus/dist/pelican-saturn-bus.html`（约 615KB，同上）
 - **开发模式**：源码 `index.html` 用的是 ES Module + importmap，`file://` 协议下会被浏览器 CORS 拦截（表现就是加载页无限转圈），必须起本地服务：`npm install && npm start`（node server.mjs）
 - **重新构建单文件**：`npm run build`（esbuild 全内联，产物写进 dist/）
 - **victoria-harbour**：模块化工程，需 `npm install && node server.mjs` 后访问本地服务（OSM 数据不入库，见其 README）

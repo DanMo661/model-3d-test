@@ -1,5 +1,10 @@
-﻿node_modules/
+node_modules/
 dist/
 data/
 ref/
 *.log
+# the two playable scenes ship their single-file build: it is the double-click entry
+!hoshino-mart-3d/dist/
+!pelican-saturn-bus/dist/
+# throwaway headless-Chrome profiles created by the screenshot tools
+cdp-profile*/
