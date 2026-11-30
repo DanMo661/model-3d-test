@@ -93,10 +93,14 @@ const street = buildStreet(ctx); scene.add(street.group);
 const buildings = buildBuildings(ctx); scene.add(buildings.group);
 const props = buildProps({ ...ctx, store }); scene.add(props.group);
 
-const rainState = { on: params.get('rain') !== '0', amount: num('rainAmount', 0.8) };
+const rainState = { on: params.get('rain') !== '0', amount: num('rainAmount', 0.8), level: 0 };
 const rain = new Rain(num('rainCount', 9000)); scene.add(rain.mesh);
 const ripples = new Ripples(); scene.add(ripples.mesh);
 reflection.hidden.push(rain.mesh, ripples.mesh);
+// one shared rain level feeds every rain-driven effect: streak opacity, splash rings, puddle-impact ripples in the wet shader
+const RING_REF = 0.8;   // rings / puddle ripples were tuned at the default amount: keep that look, fade only below it
+function setRainLevel(v) { const k = Math.min(1, v / RING_REF); rainState.level = v; rain.setIntensity(v); ripples.setIntensity(k); reflection.uniforms.uRain.value = k; }
+setRainLevel(rainState.on ? rainState.amount : 0);
 
 /* ---------- post ---------- */
 const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: 4 }));
@@ -148,7 +152,7 @@ function flyTo(name) {
 const hud = createHUD({
   renderer, camera, scene, actions, flyTo,
   entries: [...store.interactives, ...street.interactives, ...buildings.interactives, ...props.interactives],
-  rain: { rain, ripples, get on() { return rainState.on; }, set on(v) { rainState.on = v; }, get amount() { return rainState.amount; }, set amount(v) { rainState.amount = v; } },
+  rain: { get on() { return rainState.on; }, set on(v) { rainState.on = v; }, get amount() { return rainState.amount; }, set amount(v) { rainState.amount = v; } },
   setBloom: () => { bloom.enabled = !bloom.enabled; return bloom.enabled; },
 });
 
@@ -177,6 +181,12 @@ let ready = false;
 if (params.get('test') === '1') {
   const report = [];
   const step = (name, fn) => { try { const r = fn(); report.push(name + ':' + (r === undefined ? 'ok' : r)); } catch (e) { report.push(name + ':ERR ' + (e && e.message)); console.error('[TEST]', name, e); } };
+  const finish = () => { console.log('[TEST-REPORT] ' + report.join(' | ')); window.__testReport = report; };
+  const rainSnap = () => JSON.stringify({ on: rainState.on, level: +rainState.level.toFixed(3), streaks: rain.mesh.visible, rings: ripples.mesh.visible, uOpacity: +rain.material.uniforms.uOpacity.value.toFixed(3), uRain: reflection.uniforms.uRain.value, gpu: renderer.info.memory.geometries + 'g/' + renderer.info.memory.textures + 't/' + renderer.info.programs.length + 'p' });
+  // run fn after `frames` render frames (robust on slow machines)
+  const after = (frames, fn) => { let n = 0; const tick = () => (++n >= frames) ? fn() : requestAnimationFrame(tick); requestAnimationFrame(tick); };
+  // run fn once the eased rain level has sat exactly on its target for 3 frames
+  const settled = fn => { let calm = 0; const tick = () => { calm = rainState.level === (rainState.on ? rainState.amount : 0) ? calm + 1 : 0; calm >= 3 ? fn() : requestAnimationFrame(tick); }; requestAnimationFrame(tick); };
   setTimeout(() => {
     step('door', () => actions.perform('door')); step('door2', () => actions.perform('door'));
     step('lights', () => actions.perform('lights')); step('lights2', () => actions.perform('lights'));
@@ -189,8 +199,16 @@ if (params.get('test') === '1') {
     step('flyTo', () => flyTo('street'));
     document.getElementById('btn-rain').click(); document.getElementById('btn-door').click(); document.getElementById('cam-ref').click();
     step('hud', () => document.getElementById('toast').textContent);
-    console.log('[TEST-REPORT] ' + report.join(' | '));
-    window.__testReport = report;
+    // rain: let the eased level settle in each direction, then snapshot what the render loop actually applies
+    const btnRain = document.getElementById('btn-rain');
+    if (rainState.on) btnRain.click();
+    settled(() => {
+      step('rainOff', rainSnap); btnRain.click();
+      settled(() => {
+        step('rainOn', rainSnap); btnRain.click();
+        after(3, () => { btnRain.click(); settled(() => { step('rainResume', rainSnap); finish(); }); }); // toggled back on mid-fade
+      });
+    });
   }, 2500);
 }
 const ease = k => k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
@@ -206,6 +224,9 @@ renderer.setAnimationLoop(() => {
   } else controls.update();
   store.update(dt); props.update(dt, t);
   rain.update(t, controls.target); ripples.update(t);
+  // ease the shared rain level toward its target (0 when off) so streaks, splash rings and puddle ripples fade in/out together; it snaps exactly at the end
+  const rainTarget = rainState.on ? rainState.amount : 0;
+  if (Math.abs(rainTarget - rainState.level) > 0.002) setRainLevel(rainState.level + (rainTarget - rainState.level) * Math.min(1, dt * 5)); else if (rainState.level !== rainTarget) setRainLevel(rainTarget);
   reflection.uniforms.uTime.value = t;
   renderer.shadowMap.needsUpdate = true;
   reflection.update(camera, scene);

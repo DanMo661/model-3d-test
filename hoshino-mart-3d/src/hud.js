@@ -6,9 +6,9 @@ export function createHUD({ renderer, camera, scene, entries, actions, rain, fly
   const $ = id => document.getElementById(id);
   const setOn = (id, on) => { const b = $(id); if (!b) return; b.classList.toggle('on', !!on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); };
 
-  const applyRain = () => { rain.rain.setIntensity(rain.on ? rain.amount : 0); rain.ripples.setIntensity(rain.on ? rain.amount : 0); };
   const st = () => actions.state();
-  $('btn-rain').onclick = () => { rain.on = !rain.on; applyRain(); setOn('btn-rain', rain.on); toast(rain.on ? '雨：开' : '雨：停'); };
+  // only flag rain state here; the main loop eases one shared rain level and drives every rain effect from it
+  $('btn-rain').onclick = () => { rain.on = !rain.on; setOn('btn-rain', rain.on); toast(rain.on ? '雨：开' : '雨：停'); };
   $('btn-lights').onclick = () => { actions.perform('lights'); setOn('btn-lights', st().lights); };
   $('btn-door').onclick = () => { actions.perform('door'); setOn('btn-door', st().door); };
   $('btn-signal').onclick = () => { actions.perform('signal'); setOn('btn-signal', st().signal); };
@@ -16,7 +16,7 @@ export function createHUD({ renderer, camera, scene, entries, actions, rain, fly
   $('btn-bloom').onclick = () => { setOn('btn-bloom', setBloom()); };
   $('btn-pink').onclick = () => { actions.perform('pink'); setOn('btn-pink', st().pink); };
   $('btn-fans').onclick = () => { actions.perform('ac'); setOn('btn-fans', st().fans); };
-  $('rain-amount').addEventListener('input', e => { rain.amount = parseFloat(e.target.value) / 100; applyRain(); });
+  $('rain-amount').addEventListener('input', e => { rain.amount = parseFloat(e.target.value) / 100; });
   for (const v of ['ref', 'street', 'top', 'inside']) { const b = $('cam-' + v); if (b) b.onclick = () => flyTo(v); }
 
   window.addEventListener('keydown', e => {
@@ -34,8 +34,8 @@ export function createHUD({ renderer, camera, scene, entries, actions, rain, fly
     }
   });
 
-  applyRain();
-  ['btn-rain', 'btn-lights', 'btn-signal', 'btn-lamp', 'btn-bloom', 'btn-pink', 'btn-fans'].forEach(id => setOn(id, true));
+  ['btn-lights', 'btn-signal', 'btn-lamp', 'btn-bloom', 'btn-pink', 'btn-fans'].forEach(id => setOn(id, true));
+  setOn('btn-rain', rain.on);
   setOn('btn-door', false);
 
   let frames = 0, last = performance.now();

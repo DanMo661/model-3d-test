@@ -20,7 +20,9 @@ export class PlanarReflection {
       uReflectTex: { value: this.target.texture },
       uTexMatrix: { value: this.textureMatrix },
       uTime: { value: 0 },
+      uRain: { value: 1 }, // shared rain level, normalised 0..1 (1 at the default amount): drives the raindrop-impact ripples of every wet material
     };
+    this._vis = []; // per-frame visibility backup of this.hidden
     this._v = {
       n: new THREE.Vector3(0, 1, 0), rp: new THREE.Vector3(), view: new THREE.Vector3(), camPos: new THREE.Vector3(),
       rot: new THREE.Matrix4(), look: new THREE.Vector3(), tgt: new THREE.Vector3(), plane: new THREE.Plane(),
@@ -62,14 +64,14 @@ export class PlanarReflection {
     pm.elements[2] = V.clip.x; pm.elements[6] = V.clip.y;
     pm.elements[10] = V.clip.z + 1 - this.clipBias; pm.elements[14] = V.clip.w;
 
-    const prevTarget = r.getRenderTarget();
-    for (const o of this.hidden) o.visible = false;
+    const prevTarget = r.getRenderTarget(), vis = this._vis;
+    this.hidden.forEach((o, i) => { vis[i] = o.visible; o.visible = false; });
     r.setRenderTarget(this.target);
     r.state.buffers.depth.setMask(true);
     r.clear();
     r.render(scene, vc);
     r.setRenderTarget(prevTarget);
-    for (const o of this.hidden) o.visible = true;
+    this.hidden.forEach((o, i) => { o.visible = vis[i]; }); // restore, never force on: rain / ripples may be switched off
   }
 }
 
@@ -82,6 +84,7 @@ export function makeWet(material, reflection, opts = {}) {
     uReflectTex: reflection.uniforms.uReflectTex,
     uTexMatrix: reflection.uniforms.uTexMatrix,
     uTime: reflection.uniforms.uTime,
+    uRain: reflection.uniforms.uRain,
     uWetness: { value: opts.wetness ?? 1.0 },
     uPuddleScale: { value: opts.puddleScale ?? 0.3 },
     uPuddleAmount: { value: opts.puddleAmount ?? 0.5 },
@@ -96,7 +99,7 @@ export function makeWet(material, reflection, opts = {}) {
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
         uniform sampler2D uReflectTex; uniform mat4 uTexMatrix;
-        uniform float uTime, uWetness, uPuddleScale, uPuddleAmount, uDistort, uReflStrength;
+        uniform float uTime, uWetness, uPuddleScale, uPuddleAmount, uDistort, uReflStrength, uRain;
         varying vec3 vWetPos; varying vec2 vWetUv;
         float wHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
         float wNoise(vec2 p) {
@@ -111,7 +114,7 @@ export function makeWet(material, reflection, opts = {}) {
           vec2 ruv = rc.xy / max(rc.w, 1e-4);
           float pd = wPuddle(vWetPos.xz);
           float NoV = clamp(dot(normalize(normal), normalize(-vViewPosition)), 0.0, 1.0);
-          float rip = wNoise(vWetPos.xz * 7.0 + vec2(uTime * 0.9, -uTime * 1.1)) * wNoise(vWetPos.xz * 5.0 - vec2(uTime * 0.6, uTime * 0.5));
+          float rip = wNoise(vWetPos.xz * 7.0 + vec2(uTime * 0.9, -uTime * 1.1)) * wNoise(vWetPos.xz * 5.0 - vec2(uTime * 0.6, uTime * 0.5)) * clamp(uRain, 0.0, 1.0);
           vec2 dist = (vec2(wNoise(vWetPos.xz * 16.0 + uTime * 0.4), wNoise(vWetPos.xz * 16.0 + 31.0 - uTime * 0.37)) - 0.5)
                       * uDistort * (1.0 + 8.0 * rip) * (1.0 - pd * 0.7);
           vec3 reflSharp = texture2D(uReflectTex, ruv + dist * 0.2, 0.0).rgb;

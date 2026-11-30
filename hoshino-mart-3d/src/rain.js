@@ -61,7 +61,7 @@ export class Ripples {
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     geo.setAttribute('aPhase', new THREE.BufferAttribute(phase, 1));
     this.material = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(devicePixelRatio, 2) } },
+      uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(devicePixelRatio, 2) }, uAmount: { value: 1 } },
       vertexShader: `
         attribute float aPhase; uniform float uTime, uPixelRatio; varying float vA;
         void main() {
@@ -71,11 +71,11 @@ export class Ripples {
           gl_PointSize = (4.0 + 16.0 * t) * uPixelRatio * (16.0 / max(2.0, -mv.z));
           gl_Position = projectionMatrix * mv;
         }`,
-      fragmentShader: `varying float vA;
+      fragmentShader: `uniform float uAmount; varying float vA;
         void main() {
           float d = length(gl_PointCoord - 0.5);
           float ring = smoothstep(0.28, 0.47, d) * (1.0 - smoothstep(0.47, 0.5, d));
-          gl_FragColor = vec4(vec3(0.85, 0.9, 1.0), ring * vA * 0.5);
+          gl_FragColor = vec4(vec3(0.85, 0.9, 1.0), ring * vA * 0.5 * uAmount);
         }`,
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     });
@@ -84,5 +84,5 @@ export class Ripples {
     this.mesh.renderOrder = 15;
   }
   update(t) { this.material.uniforms.uTime.value = t; }
-  setIntensity(v) { this.mesh.visible = v > 0.01; }
+  setIntensity(v) { this.material.uniforms.uAmount.value = v; this.mesh.visible = v > 0.01; }
 }
