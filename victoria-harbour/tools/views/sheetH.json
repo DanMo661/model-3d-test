@@ -1,0 +1,6 @@
+[
+  { "n": "h1_fly_clocktower", "q": "hud=0&time=night&cam=peak&flyto=clocktower", "wait": 9000 },
+  { "n": "h2_fly_wheel", "q": "hud=0&time=day&cam=tst&flyto=observationwheel", "wait": 9000 },
+  { "n": "h3_fly_peaktower", "q": "hud=0&time=dusk&flyto=peaktower", "wait": 9000 },
+  { "n": "h4_ferry_ride", "q": "hud=0&time=night&cam=ferry", "wait": 17000 }
+]

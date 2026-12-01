@@ -1,7 +1,6 @@
 // 湾仔码头 Wan Chai Ferry Pier（2014 年 8 月启用的两层码头建筑；天星小轮经营湾仔 ↔ 尖沙咀航线）
 import * as THREE from 'three';
 import { std } from '../../core/mats.js';
-import { vec } from '../../core/landmark-api.js';
 import { Kit, M, facadeMat, facadeTile, ringCCW, ringBBox, ringCenter, ringScale, ringWalls, ringCap, box, cyl, tubeGeom, sweepRing, shellFromSections, collinearRuns, lerp } from './helpers.js';
 
 export function wanchaiPier(ctx) {
@@ -42,7 +41,7 @@ export function wanchaiPier(ctx) {
   ctx.register({
     key: 'wanchaipier', id: L.id, name: '湾仔码头', nameEn: 'Wan Chai Ferry Pier', year: '2014', levels: '2',
     desc: '湾仔码头位于会展中心旁，2014 年 8 月启用的两层码头建筑，柱间斜撑采用抽象的“石墙树”图案，开放式结构引入自然光，天台为公众观景平台；天星小轮在此经营往返尖沙咀的渡海航线。',
-    group: grp, lines: [['航线', '湾仔 ↔ 尖沙咀（天星小轮）'], ['营运', '天星小轮有限公司']], focus: vec(c[0], 8, c[1]),
+    group: grp, lines: [['航线', '湾仔 ↔ 尖沙咀（天星小轮）'], ['营运', '天星小轮有限公司']],
   });
   return 1;
 }

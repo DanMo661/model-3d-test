@@ -1,0 +1,8 @@
+[
+  { "n": "b7_kowloon_hh_day", "q": "hud=0&time=day&cx=1640&cy=70&cz=-1080&tx=1844&ty=25&tz=-1270&fov=55" },
+  { "n": "b8_wkcd_east_day", "q": "hud=0&time=day&cx=-780&cy=50&cz=-1000&tx=-870&ty=30&tz=-1290&fov=60" },
+  { "n": "b9_xiqu_hsr_night", "q": "hud=0&time=night&cx=380&cy=40&cz=-1150&tx=250&ty=25&tz=-1400&fov=62" },
+  { "n": "b10_union_day", "q": "hud=0&time=day&cx=40&cy=120&cz=-1250&tx=-160&ty=150&tz=-1640&fov=60" },
+  { "n": "b11_harbourcity_day", "q": "hud=0&time=day&cx=330&cy=30&cz=-300&tx=420&ty=30&tz=-560&fov=60" },
+  { "n": "b12_k11_day", "q": "hud=0&time=day&cx=1080&cy=14&cz=-240&tx=1150&ty=50&tz=-470&fov=60" }
+]

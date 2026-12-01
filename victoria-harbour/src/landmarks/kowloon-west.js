@@ -2,9 +2,13 @@
 // 红磡体育馆、九龙站上盖各塔、黄埔、启德邮轮码头、启德体育园、昂船洲大桥等）。导出 build(ctx)，返回登记的地标数量。
 // 子文件在 ./kowloon-west/ 目录下。
 import { buildICC } from './kowloon-west/icc.js';
+import { buildMplus, buildPalaceMuseum, buildXiqu, buildHSR, buildFreespace, buildWKCDGreen, buildWKCDSmall } from './kowloon-west/wkcd.js';
+import { buildUnion } from './kowloon-west/union.js';
+import { buildColiseum, buildWhampoa, buildWhampoaGarden, buildHHPiers, buildHotels } from './kowloon-west/hunghom.js';
+import { buildCruise, buildSportsPark } from './kowloon-west/kaitak.js';
 import { STATS } from './kowloon-west/lib.js';
 
-const BUILDERS = [buildICC];
+const BUILDERS = [buildICC, buildMplus, buildPalaceMuseum, buildXiqu, buildHSR, buildFreespace, buildWKCDGreen, buildWKCDSmall, buildUnion, buildColiseum, buildWhampoa, buildWhampoaGarden, buildHHPiers, buildHotels, buildCruise, buildSportsPark];
 
 export function build(ctx) {
   let n = 0;

@@ -1,0 +1,8 @@
+[
+  { "n": "c1_aerial_day", "q": "hud=0&time=day&cam=aerial" },
+  { "n": "c2_aerial_night", "q": "hud=0&time=night&cam=aerial" },
+  { "n": "c3_peak_day", "q": "hud=0&time=day&cam=peak" },
+  { "n": "c4_ferry_dusk", "q": "hud=0&time=dusk&cam=ferry", "wait": 16000 },
+  { "n": "c5_show", "q": "hud=0&time=night&show=1&cx=1500&cy=420&cz=1500&tx=-100&ty=120&tz=-200&fov=55", "wait": 15000 },
+  { "n": "c6_west_dusk", "q": "hud=0&time=dusk&cam=west" }
+]

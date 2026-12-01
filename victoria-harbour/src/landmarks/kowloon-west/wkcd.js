@@ -7,7 +7,7 @@ const grp = (ctx, name) => { const g = new THREE.Group(); g.name = name; ctx.roo
 
 // ================================================================ M+（w549702815）
 export function buildMplus(ctx) {
-  const L = ctx.find('mplus')[0]; if (!L) return 0; const g = grp(ctx, 'mplus');
+  const L = ctx.byId('w549702815') || ctx.find('mplus')[0]; if (!L) return 0; const g = grp(ctx, 'mplus');
   const ring = simplify(ccw(L.r[0]), 0.8); const bb = bbox(ring); const cx = bb.cx, cz = bb.cz; const y0 = L.g;
   const POD = 28.2, BARH = 65.8, TOP = y0 + POD + BARH; const per = ring.reduce((s, p, i) => s + Math.hypot(p[0] - ring[(i + ring.length - 1) % ring.length][0], p[1] - ring[(i + ring.length - 1) % ring.length][1]), 0);
   // 基座：清水混凝土 + 通高玻璃，顶部一条深色竖向铝鳍带
@@ -41,7 +41,7 @@ export function buildMplus(ctx) {
     const rr = xformRing(rect(LEN, DEP), bx, bz, rot); lb.cap(rr, TOP, true, 0.1); }
   const lt = facadeTex(28, 16, { wall: 0x8a6e48, wallTop: 0x5c4a30, bandH: 0.45, glass: 0x2c2622, glass2: 0x3e342c, glassVar: 0.3, mullion: 0.1, lit: 0.1, litColors: [0xffe2b5], line: 0x2a221c, seed: 5 }, 5, 24, 12);
   lb.mesh(facade({ map: lt.map, emissiveMap: lt.emissiveMap, roughness: 0.55, metalness: 0.45, envMapIntensity: 1.1, night: 1.0 }), g, true, 'mplus-bar');
-  sb.mesh(ledScreen({ base: 0x24483a, glow: 1.15, lines: 110, speed: 0.05 }), g, true, 'mplus-led');
+  sb.mesh(ledScreen({ base: 0x24483a, glow: 0.55, lines: 150, speed: 0.04, scale: 2.4, key: 'mplus' }), g, true, 'mplus-led');
 
   ctx.register({ key: 'mplus', id: L.id, name: 'M+ 博物馆', nameEn: 'M+', height: 94, year: '2021', levels: '18', desc: '西九文化区的视觉文化博物馆，2021 年 11 月开幕，由 Herzog & de Meuron 率领 TFP Farrells 与奥雅纳设计。横向基座与修长的悬挑塔楼组成倒转的「T」字，面向维港的幕墙装有 LED 屏幕，夜间播放流动影像。', group: g, lines: [['设计', 'Herzog & de Meuron + TFP Farrells'], ['幕墙 LED', '约 5,664 支灯管']], focus: vec(cx, 50, cz) });
   return 1;
@@ -49,7 +49,7 @@ export function buildMplus(ctx) {
 
 // ================================================================ 香港故宫文化博物馆（w640750810）
 export function buildPalaceMuseum(ctx) {
-  const L = ctx.find('palacemuseum')[0]; if (!L) return 0; const g = grp(ctx, 'palacemuseum');
+  const L = ctx.byId('w640750810') || ctx.find('palacemuseum')[0]; if (!L) return 0; const g = grp(ctx, 'palacemuseum');
   const ring = simplify(ccw(L.r[0]), 0.7); const bb = bbox(ring); const y0 = L.g; const H = 45, PL = 11;
   const per = ring.reduce((s, p, i) => s + Math.hypot(p[0] - ring[(i + ring.length - 1) % ring.length][0], p[1] - ring[(i + ring.length - 1) % ring.length][1]), 0);
   // 下部玻璃基座（整个轮廓）
@@ -63,12 +63,12 @@ export function buildPalaceMuseum(ctx) {
     for (let y = 0; y < Hh; y += 12) { a.fillStyle = 'rgba(120,100,70,0.35)'; a.fillRect(0, y, W, 1); } });
   const etex = canvasTex(cols * 6, rows * 12, (a, W, Hh) => { a.fillStyle = '#000'; a.fillRect(0, 0, W, Hh); }, true);
   const slots = []; // 南面两处通高玻璃门洞（按弧长定位）
-  const wallMat = facade({ map: tex, emissive: 0x9a8560, roughness: 0.55, metalness: 0.25, envMapIntensity: 1.0, night: 0.5 });
+  const wallMat = facade({ map: tex, color: 0xf0d59a, emissive: 0x9a8560, roughness: 0.55, metalness: 0.25, envMapIntensity: 1.0, night: 0.32 });   // 外墙为淡金色调的铝板
   const mb = new MB();
-  const sec = [{ y: y0 + PL, pts: insetRing(main, 6) }, { y: y0 + H, pts: insetRing(main, -3) }];
+  const sec = [{ y: y0 + PL, pts: insetRing(main, 9) }, { y: y0 + H, pts: insetRing(main, -5) }];
   mb.loft(sec, { crease: 0.35, tileW: pm, tileH: H - PL, yBase: y0 + PL, caps: 'end' }); mb.mesh(wallMat, g, true, 'hkpm-upper');
   // 门洞：在南面（法线朝南的边）放两块深色玻璃
-  const sb = new MB(); let acc = 0; const c0 = sec[0].pts, c1 = sec[1].pts; const insetAt = (y) => 6 + (y - (y0 + PL)) / (H - PL) * (-9);
+  const sb = new MB(); let acc = 0; const c0 = sec[0].pts, c1 = sec[1].pts; const insetAt = (y) => 9 + (y - (y0 + PL)) / (H - PL) * (-14);
   for (let i = 0; i < main.length; i++) { const a = main[i], b = main[(i + 1) % main.length]; const dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz); const nx = dz / l, nz = -dx / l; if (nz < 0.75) { acc += l; continue; }
     for (const f of [0.3, 0.72]) { const s0 = acc + l * f, s1 = s0 + 16; if (s1 > acc + l) continue; const p0 = [a[0] + dx * ((s0 - acc) / l), a[1] + dz * ((s0 - acc) / l)], p1 = [a[0] + dx * ((s1 - acc) / l), a[1] + dz * ((s1 - acc) / l)];
       const yA = y0 + PL + 1, yB = y0 + H - 6; const o0 = insetAt(yA) - 0.35, o1 = insetAt(yB) - 0.35; const q0 = [p0[0] - nx * o0, p0[1] - nz * o0], q1 = [p1[0] - nx * o0, p1[1] - nz * o0], r0 = [p0[0] - nx * o1, p0[1] - nz * o1], r1 = [p1[0] - nx * o1, p1[1] - nz * o1];
@@ -90,9 +90,9 @@ export function buildXiqu(ctx) {
   let ei = 0, best = -1e9; for (let i = 0; i < ring.length; i++) { const a = ring[i], b = ring[(i + 1) % ring.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if ((a[0] + b[0]) / 2 > best && l > 25) { best = (a[0] + b[0]) / 2; ei = i; } }
   const per = ring.reduce((s, p, i) => s + Math.hypot(p[0] - ring[(i + ring.length - 1) % ring.length][0], p[1] - ring[(i + ring.length - 1) % ring.length][1]), 0);
   const secs = [[0, 0.8], [0.22, 0.93], [0.55, 1.0], [0.82, 0.96], [1, 0.84]].map(([t, s]) => ({ y: y0 + t * H, pts: scaleRing(ring, s, c) }));
-  const pt = canvasTex(512, 256, (a, W, Hh) => { a.fillStyle = '#d5d8dc'; a.fillRect(0, 0, W, Hh); for (let y = 0; y < Hh; y += 16) for (let x = 0; x < W; x += 16) { const o = ((y / 16) % 2) * 8; a.fillStyle = '#aeb3b9'; a.fillRect(x + o, y, 16, 1.5); a.fillRect(x + o, y, 1.5, 16); a.fillStyle = '#eef0f3'; a.fillRect(x + o + 2, y + 2, 5, 5); } });
-  const mat = facade({ map: pt, roughness: 0.35, metalness: 0.65, envMapIntensity: 1.3, color: 0xffffff, night: 0 });
-  const mb = new MB(); mb.loft(secs, { crease: 0.9, tileW: 14, tileH: 14, skip: (k, i) => i === ei, caps: 'end' }); mb.mesh(mat, g, true, 'xiqu-body');
+  const pt = canvasTex(512, 256, (a, W, Hh) => { a.fillStyle = '#c9cdd2'; a.fillRect(0, 0, W, Hh); for (let y = 0; y < Hh; y += 16) for (let x = 0; x < W; x += 16) { const o = ((y / 16) % 2) * 8; a.fillStyle = '#8f959c'; a.fillRect(x + o, y, 16, 2); a.fillRect(x + o, y, 2, 16); a.fillStyle = '#e9ecef'; a.fillRect(x + o + 4, y + 4, 7, 5); a.fillStyle = 'rgba(60,66,72,0.5)'; a.fillRect(x + o + 4, y + 12, 8, 3); } });
+  const mat = facade({ map: pt, roughness: 0.55, metalness: 0.3, envMapIntensity: 0.8, color: 0xffffff, emissive: 0xffd0b4, night: 0.42 });   // 夜间“灯笼”泛光
+  const mb = new MB(); mb.loft(secs, { crease: 0.9, tileW: 7, tileH: 7, skip: (k, i) => i === ei, caps: 'end' }); mb.mesh(mat, g, true, 'xiqu-body');
   // 月门：东墙面（随放样轮廓倾斜的平面带圆洞）
   const P = (k, i) => { const q = secs[k].pts[((i % ring.length) + ring.length) % ring.length]; return [q[0], secs[k].y, q[1]]; };
   const outline = []; for (let k = 0; k < secs.length; k++) outline.push(P(k, ei)); for (let k = secs.length - 1; k >= 0; k--) outline.push(P(k, ei + 1));
@@ -101,7 +101,7 @@ export function buildXiqu(ctx) {
   const wL = L2(2); const gate = new THREE.Path(); gate.absarc(wL * 0.5, y0 + 14.5, 13.2, 0, PI * 2, false); shape.holes.push(gate);
   const sg = new THREE.ShapeGeometry(shape, 28); const pos = sg.attributes.position; const uv = sg.attributes.uv;
   const mapPt = (s, y) => { let k = 0; while (k < secs.length - 2 && y > secs[k + 1].y) k++; const t = (y - secs[k].y) / (secs[k + 1].y - secs[k].y || 1); const A = [lerp(P(k, ei)[0], P(k + 1, ei)[0], t), y, lerp(P(k, ei)[2], P(k + 1, ei)[2], t)], B = [lerp(P(k, ei + 1)[0], P(k + 1, ei + 1)[0], t), y, lerp(P(k, ei + 1)[2], P(k + 1, ei + 1)[2], t)]; const f = s / (lerp(L2(k), L2(k + 1), t) || 1); return [lerp(A[0], B[0], f), y, lerp(A[2], B[2], f)]; };
-  for (let i = 0; i < pos.count; i++) { const p = mapPt(pos.getX(i), pos.getY(i)); pos.setXYZ(i, p[0], p[1], p[2]); uv.setXY(i, pos.getX(i) / 14, pos.getY(i) / 14); }
+  for (let i = 0; i < pos.count; i++) { const p = mapPt(pos.getX(i), pos.getY(i)); pos.setXYZ(i, p[0], p[1], p[2]); uv.setXY(i, pos.getX(i) / 7, pos.getY(i) / 7); }
   sg.computeVertexNormals(); const gm = new THREE.Mesh(sg, mat); gm.castShadow = true; gm.receiveShadow = true; g.add(gm); STATS.add(sg.attributes.position.count / 3, 1);
   // 门内中庭：暖色木构 lobby 与发光地面
   const dirx = (P(2, ei + 1)[0] - P(2, ei)[0]), dirz = (P(2, ei + 1)[2] - P(2, ei)[2]); const dl = Math.hypot(dirx, dirz); const nx = dirz / dl, nz = -dirx / dl; // 东面外法线
@@ -123,7 +123,7 @@ export function buildHSR(ctx) {
   const per = ring.reduce((sc, p, i) => sc + Math.hypot(p[0] - ring[(i + ring.length - 1) % ring.length][0], p[1] - ring[(i + ring.length - 1) % ring.length][1]), 0);
   // 屋面高度场：自北向南升高，横向起拱
   const zN = bb.minz, zS = bb.maxz, zc = (zN + zS) / 2, WH = 6;
-  const hOf = (x, z) => { const t = (z - zN) / (zS - zN); const along = 11 + 16 * smoothstep(0.08, 0.9, t); const lat = 1 - Math.min(1, Math.abs(x - bb.cx) / (bb.w * 0.6)); return y0 + WH + along + 5 * lat * lat; };
+  const hOf = (x, z) => { const t = (z - zN) / (zS - zN); const along = 6 + 15 * smoothstep(0.08, 0.9, t); const lat = 1 - Math.min(1, Math.abs(x - bb.cx) / (bb.w * 0.6)); return y0 + WH + along + 4 * lat * lat; };
   // 站厅玻璃幕墙：直上到屋檐
   const gl = facadeTex(Math.round(per / 6), 2, { wall: 0xcfd3d6, wallTop: 0xb8bcbf, bandH: 0.1, glass: 0x1e2a33, glass2: 0x5a7080, mullion: 0.03, lit: 0.9, litColors: [0xffe8c4, 0xfff4e0, 0xe0f0ff], seed: 31 }, 31, 24, 14);
   const base = new MB(); let sc = 0;
@@ -137,7 +137,7 @@ export function buildHSR(ctx) {
   for (let lv = 0; lv < 3; lv++) { key = new Map(); const nx = []; for (const [a, b, c] of cur) { const ab = getMid(a, b), bc = getMid(b, c), ca = getMid(c, a); nx.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]); } cur = nx; }
   const posA = [], nrmA = [], uvA = [], glassIdx = [], lawnIdx = []; const vid = new Map();
   const getV = (i) => { if (vid.has(i)) return vid.get(i); const [x, z] = pts[i]; const id = posA.length / 3; posA.push(x, hOf(x, z), z); uvA.push(x / 6, z / 6); vid.set(i, id); return id; };
-  for (const [a, b, c] of cur) { const ia = getV(a), ib = getV(b), ic = getV(c); const cr = (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[c][0] - pts[a][0]) * (pts[b][1] - pts[a][1]); const o = cr > 0 ? [ia, ib, ic] : [ia, ic, ib];
+  for (const [a, b, c] of cur) { const ia = getV(a), ib = getV(b), ic = getV(c); const cr = (pts[b][0] - pts[a][0]) * (pts[c][1] - pts[a][1]) - (pts[c][0] - pts[a][0]) * (pts[b][1] - pts[a][1]); const o = cr > 0 ? [ia, ic, ib] : [ia, ib, ic]; // 正面积(x,z)三角的法线朝下，需翻转
     const mx = (pts[a][0] + pts[b][0] + pts[c][0]) / 3, mz = (pts[a][1] + pts[b][1] + pts[c][1]) / 3; const tt = (mz - zN) / (zS - zN);
     const garden = tt < 0.5 && Math.abs(mx - bb.cx) < bb.w * (0.3 + 0.25 * tt) && Math.abs(mz - zc) > 20; (garden ? lawnIdx : glassIdx).push(...o); }
   for (let i = 0; i < posA.length; i += 3) { const x = posA[i], z = posA[i + 2], e = 0.8; const n = [-(hOf(x + e, z) - hOf(x - e, z)) / (2 * e), 1, -(hOf(x, z + e) - hOf(x, z - e)) / (2 * e)]; const l = Math.hypot(...n); nrmA.push(n[0] / l, n[1] / l, n[2] / l); }
@@ -173,6 +173,17 @@ export function buildFreespace(ctx) {
   return 1;
 }
 
+// ================================================================ 西九艺术公园小型配套（办事处、艺术展亭、公厕等）
+export function buildWKCDSmall(ctx) {
+  const Ls = ctx.find('wkcdsmall'); if (!Ls.length) return 0; const g = grp(ctx, 'wkcdsmall'); let n = 0;
+  const walls = new MB(), roofs = new MB(); const info = { w791242998: ['西九艺术公园办事处', 'Art Park Management Office', 11, '艺术公园内的小型管理办公楼。'], r14241228: ['艺术展亭', 'Arts Pavilion', 8, '艺术公园内的展览亭，2016 年启用，曾作为 M+ 展亭举办当代艺术展览。'] };
+  for (const L of Ls) { const inf = info[L.id]; const h = inf ? inf[2] : 4.5; const ring = simplify(ccw(L.r[0]), 0.6); const y0 = L.g;
+    walls.walls(ring, y0 - 2, y0 + h - 0.7, { tileW: 12, tileH: h }); roofs.walls(ring, y0 + h - 0.7, y0 + h, { tileW: 8, tileH: 1 }); roofs.cap(ring, y0 + h, true);
+    if (inf) { const c = centroid(ring); ctx.register({ key: 'wkcdsmall', id: L.id, name: inf[0], nameEn: inf[1], height: h, levels: '2', desc: inf[3], group: g, lines: [], focus: vec(c[0], 5, c[1]) }); }
+    n++; }
+  walls.mesh(facade({ color: 0x26323a, emissive: 0xffe2b8, roughness: 0.3, metalness: 0.3, night: 0.8, envMapIntensity: 1.1 }), g, true, 'wkcdsmall-walls'); roofs.mesh(plain(0xe6e6e2, 0.8), g, true, 'wkcdsmall-roofs');
+  return n;
+}
 // ================================================================ 西九海滨长廊草坪：植栽与路灯
 export function buildWKCDGreen(ctx) {
   const g = grp(ctx, 'wkcd-green'); const city = ctx.data?.city; if (!city) return 0;

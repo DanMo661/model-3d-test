@@ -15,7 +15,7 @@ void main() {
   float type = vInfo.x * 255.0; float seed = vInfo.y; float litR = vInfo.z; float isRoof = vInfo.w;
   vec3 base = vColor.rgb; float param = vColor.w;
   vec3 n = normalize(vWNrm); if (!gl_FrontFacing) n = -n;
-  vec3 col = base; float isWin = 0.0; vec2 cell = vec2(0.0); float ground = 0.0; float glassy = 0.0;
+  vec3 col = base; float isWin = 0.0; vec2 cell = vec2(0.0); float ground = 0.0; float glassy = 0.0; float farB = 0.0; float isWinS = 0.0;
   if (isRoof > 0.5) { col = base * (0.9 + 0.2 * hash12(floor(vWPos.xz * 0.4))); }
   else {
     float du = 1.5, dv = 3.9, wu = 0.94, wv = 0.9;
@@ -37,10 +37,14 @@ void main() {
     vec2 w = (ground > 0.5 && (type < 3.5 || type > 7.5)) ? vec2(wu, 0.86) : vec2(wu, wv);
     if (glassy > 0.5 && fvar >= 0.33 && fvar < 0.62) w = vec2(wu, wv);
     isWin = step(abs(f.x - 0.5), w.x * 0.5) * step(abs(f.y - 0.5), w.y * 0.5);
-    float mull = glassy > 0.5 ? (step(0.955, f.x) * 0.5 + step(0.965, f.y) * 0.5) * (fvar < 0.33 ? 1.0 : 0.4) : 0.0;
+    // 像素足迹大于窗格时（远景），窗格与亮窗向平均值过渡：远景楼群呈均匀的光雾，而不是闪烁噪点
+    vec2 footP = fwidth(vUv) / vec2(du, dv);
+    farB = smoothstep(0.4, 2.2, max(footP.x, footP.y));
+    isWinS = mix(isWin, w.x * w.y, farB);
+    float mull = glassy > 0.5 ? (step(0.955, f.x) * 0.5 + step(0.965, f.y) * 0.5) * (fvar < 0.33 ? 1.0 : 0.4) * (1.0 - farB) : 0.0;
     vec3 glassCol = mix(vec3(0.05, 0.07, 0.09), vec3(0.18, 0.24, 0.3), param);
     if (glassy > 0.5) glassCol = mix(base * 0.55, vec3(0.16, 0.2, 0.26), 0.35 + 0.4 * seed);
-    col = mix(base, glassCol, isWin) * (1.0 - mull * 0.18);
+    col = mix(base, glassCol, isWinS) * (1.0 - mull * 0.18);
     // 住宅横带（阳台板）
     if (type > 1.5 && type <= 2.5) col *= 1.0 - 0.12 * step(0.92, f.y) * (1.0 - isWin);
   }
@@ -68,7 +72,7 @@ void main() {
   // 光照（简化 PBR：太阳 + 半球 + 环境）
   float ndl = max(dot(n, uSunDir), 0.0);
   float skyW = n.y * 0.5 + 0.5;
-  vec3 sunCol = vec3(1.0, 0.9, 0.78) * (1.0 - uNight) * 2.3;
+  vec3 sunCol = vec3(1.0, 0.9, 0.78) * (1.0 - uNight) * 2.6;
   vec3 skyCol = mix(vec3(0.55, 0.66, 0.82), vec3(0.07, 0.09, 0.16), uNight);
   vec3 gndCol = mix(vec3(0.24, 0.235, 0.22), vec3(0.22, 0.15, 0.09), uNight);
   vec3 irr = mix(gndCol, skyCol, skyW) * (0.6 - 0.18 * uNight) + vec3(1.0, 0.72, 0.45) * uNight * 0.04;
@@ -79,11 +83,11 @@ void main() {
   float fres = pow(1.0 - max(dot(n, normalize(cameraPosition - vWPos)), 0.0), 4.0);
   vec3 refl = mix(vec3(0.55, 0.66, 0.85), vec3(0.06, 0.08, 0.14), uNight) * (1.0 - uDusk * 0.3);
   refl += vec3(1.0, 0.5, 0.4) * uDusk * 0.2 * max(dot(n, normalize(vec3(uSunDir.x, 0.15, uSunDir.z))), 0.0);
-  outc += refl * (glassy * (0.1 + 0.25 * fres) + isWin * (0.08 + 0.3 * fres));
+  outc += refl * (glassy * (0.1 + 0.25 * fres) + isWinS * (0.08 + 0.3 * fres));
   // 夜间发光
   vec3 emis = vec3(0.0);
   emis += bbCol * bbMask * (0.3 + 2.2 * uNight);
-  if (isRoof < 0.5 && isWin > 0.5) {
+  if (isRoof < 0.5 && isWinS > 0.001) {
     float r = hash12(cell + seed * 173.0);
     float lit = step(1.0 - litR * 0.9, r);
     float floorOn = step(0.18, hash12(vec2(cell.y, seed * 37.0)));
@@ -93,9 +97,12 @@ void main() {
     vec3 wc = mix(warm, cool, step(coolBias, hash12(cell * 1.31 + seed)));
     wc = mix(wc, vec3(0.8, 1.0, 0.9), step(0.93, hash12(cell * 2.17 + seed)));
     float flick = 0.9 + 0.1 * sin(uTime * 3.0 + r * 50.0);
-    emis += wc * (lit * floorOn * bld) * uNight * (glassy > 0.5 ? 0.6 : 0.9) * flick * (ground > 0.5 ? 1.5 : 1.0);
+    // 远景：用该楼亮窗比例的平均值代替逐窗随机（略加亮：远处的城市应是一片灯海）
+    vec3 litAvg = mix(warm, cool, 1.0 - coolBias) * (litR * 0.9 * 0.82 * 0.88) * 2.3;
+    vec3 litC = mix(wc * (lit * floorOn * bld), litAvg, farB);
+    emis += litC * isWinS * uNight * (glassy > 0.5 ? 0.6 : 0.9) * flick * (ground > 0.5 ? 1.5 : 1.0);
   }
-  if (isRoof < 0.5 && glassy > 0.5) { float fl = step(0.6, hash12(vec2(cell.y, seed * 7.0))); emis += vec3(0.85, 0.9, 1.0) * fl * 0.1 * uNight * (1.0 - isWin * 0.5); }
+  if (isRoof < 0.5 && glassy > 0.5) { float fl = step(0.6, hash12(vec2(cell.y, seed * 7.0))); emis += vec3(0.85, 0.9, 1.0) * fl * 0.1 * uNight * (1.0 - isWinS * 0.5); }
   float lm = texture2D(uLightTex, (vWPos.xz - uLightMeta.xy) * uLightMeta.zw).r;
   emis += vec3(1.0, 0.72, 0.42) * uNight * lm * exp(-max(0.0, vWPos.y - 4.0) / 22.0) * 0.18 * (isRoof > 0.5 ? 0.3 : (0.5 + 0.5 * abs(n.y)));
   if (uShow > 0.001 && isRoof < 0.5 && glassy > 0.5) { float wv = sin(vWPos.x * 0.011 - uShowT * 2.2 + vWPos.z * 0.006); vec3 sc = 0.5 + 0.5 * cos(6.2831 * (wv + vec3(0.0, 0.33, 0.67)) + uShowT); emis += sc * uShow * 0.16 * (0.3 + 0.7 * abs(n.y)); }
@@ -183,14 +190,14 @@ void main() {
   vec3 outc = col * irr;
   float litI = cls < 2.5 ? 1.0 : cls < 6.5 ? 0.8 : cls < 7.5 ? 0.55 : ped > 0.5 ? 0.5 : 0.35;
   float lm = texture2D(uLightTex, (vWPos.xz - uLightMeta.xy) * uLightMeta.zw).r;
-  outc += vec3(1.0, 0.74, 0.45) * uNight * (litI * 0.09 + lm * 0.05);
+  outc += vec3(1.0, 0.74, 0.45) * uNight * (litI * 0.26 + lm * 0.1);
   gl_FragColor = vec4(outc, 1.0);
 #include <fog_fragment>
 }`;
 export function buildRoads(city, heightAt) {
   const pos = [], r = [], v = [], idx = []; let vc = 0;
   const tmpA = new THREE.Vector2(), tmpB = new THREE.Vector2();
-  const add = (pts, cls, elev) => {
+  const add = (pts, cls, elev, deckH) => {
     const w = ROAD_WIDTH[cls] ?? 6; const hw = w / 2;
     const n = pts.length; if (n < 2) return;
     const offs = [];
@@ -204,13 +211,13 @@ export function buildRoads(city, heightAt) {
     let dist = 0;
     for (let i = 0; i < n; i++) {
       const p = pts[i]; const o = offs[i]; if (i > 0) dist += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]);
-      const y = heightAt(p[0], p[1]) + (elev ? 7.5 : 0.3);
+      const g = heightAt(p[0], p[1]); const y = deckH ?? (elev ? Math.max(g + 7.5, 13) : g + 0.3);   // 跨海高架桥面至少高出水面 13 m
       pos.push(p[0] - o[0], y, p[1] - o[1], p[0] + o[0], y, p[1] + o[1]); r.push(-1, cls, 1, cls); v.push(dist, dist);
       if (i > 0) { const a = vc + (i - 1) * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
     }
     vc += n * 2;
   };
-  for (const rd of city.roads) add(rd.p, rd.c, rd.b);
+  for (const rd of city.roads) add(rd.p, rd.c, rd.b, /Stonecutters|昂船洲/i.test(rd.n + rd.e) ? 53 : null);   // 昂船洲大桥桥面高约 53 m
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('aR', new THREE.BufferAttribute(new Float32Array(r), 2)); g.setAttribute('aV', new THREE.BufferAttribute(new Float32Array(v), 1));
   g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.computeVertexNormals();

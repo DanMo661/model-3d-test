@@ -78,7 +78,7 @@ function centralPlaza(ctx, L) {
   ctx.register({
     key: 'centralplaza', id: L.id, name: '中环广场', nameEn: 'Central Plaza', height: '309（主楼顶）· 374（桅杆顶）', year: '1992', levels: '78',
     desc: '1992 年落成，楼高 78 层，主楼顶 309 米、桅杆顶 374 米，1992–1996 年间为亚洲最高大厦。平面为切角三角形，外墙铺金色反光玻璃，顶部金字塔形塔冠与桅杆夜间以金色泛光及霓虹灯装饰。',
-    group: grp, lines: [['建筑师', '刘荣广吴享洪建筑师事务所（Dennis Lau & Ng Chun Man）'], ['地址', '湾仔港湾道 18 号']], focus: vec(c[0], g + 160, c[1]),
+    group: grp, lines: [['建筑师', '刘荣广吴享洪建筑师事务所（Dennis Lau & Ng Chun Man）'], ['地址', '湾仔港湾道 18 号']], focus: vec(c[0], g + 330, c[1]),
   });
   return 1;
 }
@@ -98,9 +98,8 @@ function unionSliver(ring, S) {
   return [res, outer.slice(1)];
 }
 
-function hkcecNewWing(ctx, L, sliver) {
+function hkcecNewWing(ctx, L, sliver, K) {
   const g = L.g; const ring = ringCCW(L.r[0]); const bb = ringBBox(ring);
-  const grp = new THREE.Group(); grp.name = 'hkcec-newwing'; const K = new Kit();
   const HMAX = 20;   // 屋面最高约 21 m（OSM h=21）
   // 屋面高度场：北低南高、西低东高的弧形“翅膀”，边缘向下卷曲
   const base = (x, z) => { const tn = clamp01((z - bb.minz) / bb.d), sn = clamp01((x - bb.minx) / bb.w); const A = 0.5 + 0.5 * smooth(0, 0.52, tn); const B = 0.55 + 0.45 * Math.pow(sn, 1.15); const Md = 1 + 0.06 * Math.sin(sn * Math.PI * 2.3 + 0.4) * smooth(0.1, 0.5, tn); return HMAX * A * B * Md; };
@@ -115,14 +114,11 @@ function hkcecNewWing(ctx, L, sliver) {
   K.add(ringWalls(ring, L.b, (i) => g + base(ring[i][0], ring[i][1]) - 2.9, { du: tu, dv: tv, v0: g }), wm);
   // 东侧悬挑下的细柱列
   if (outer) for (let k = 1; k < outer.length - 1; k += 1) { const a = outer[Math.max(0, k - 1)], b = outer[Math.min(outer.length - 1, k + 1)]; const dx = b[0] - a[0], dz = b[1] - a[1]; const l = Math.hypot(dx, dz) || 1; const nx = dz / l, nz = -dx / l; const px = outer[k][0] - nx * 6.5, pz = outer[k][1] - nz * 6.5; if (!pointInside(px, pz, ring)) K.add(cyl(px, pz, 0.45, 0.45, g, g + base(px, pz) - 2.6, 10), M.silver); }
-  K.finish(grp);
-  return grp;
 }
 function pointInside(x, z, r) { let inside = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > z) !== (b[1] > z) && x < ((b[0] - a[0]) * (z - a[1])) / (b[1] - a[1]) + a[0]) inside = !inside; } return inside; }
 
-function hkcecOldWing(ctx, L) {
+function hkcecOldWing(ctx, L, K, grp) {
   const g = L.g; const ring = ringCCW(L.r[0]);
-  const grp = new THREE.Group(); grp.name = 'hkcec-oldwing'; const K = new Kit();
   // 局部坐标：e1 沿北边（最长共线边组，西→东），e2 垂直向南
   const runs = collinearRuns(ring, 18); const north = runs.slice().sort((a, b) => b.len - a.len)[0];
   const A = north.A, B = north.B; const ni = runs.indexOf(north);
@@ -149,20 +145,15 @@ function hkcecOldWing(ctx, L) {
   for (const dx of [-15, -5, 5, 15]) K.add(cyl(ex + dx, colZ, 1.4, 1.4, g, g + 10.5, 20), M.lightGrey);
   K.add(box(ex, zN(ex) - 6.5, 40, 15, g + 10.5, g + 12), M.lightGrey);
   K.add(box(ex, zN(ex) - 6.5, 40.4, 15.4, g + 10.45, g + 10.5), std({ color: 0x9a9690, emissive: 0xffd9a0, emissiveIntensity: 0.9 }));
-  K.finish(grp);
   const sg = sign('香港會議展覽中心   Hong Kong Convention and Exhibition Centre', { width: 34, w: 1600, h: 110, size: 64, color: '#f6f6f4', emissive: '#ffffff', glow: 0.9 });
   sg.position.set(ex, g + 8.2, zN(ex) - 0.35); sg.rotation.y = Math.PI; grp.add(sg);
-  return grp;
 }
 
-function hkcecAtrium(ctx, L) {
+function hkcecAtrium(ctx, L, K) {
   const g = L.g; const ring = ringCCW(L.r[0]);
-  const grp = new THREE.Group(); grp.name = 'hkcec-atrium'; const K = new Kit();
   const wm = hkcecWall(); const [tu, tv] = facadeTile(HKCEC_WALL);
   K.add(ringWalls(ring, L.b, g + 27.9, { du: tu, dv: tv, v0: g }), wm);
   K.add(ringCap([ring], g + 27.9, { up: true }), M.lightGrey);
-  K.finish(grp);
-  return grp;
 }
 
 /* ---------------- 金紫荆广场（博览海滨花园东端）：金紫荆雕塑 + 旗杆 + 回归纪念碑 */
@@ -204,7 +195,7 @@ function goldenBauhinia(ctx) {
   ctx.register({
     key: 'goldenbauhinia', name: '金紫荆广场', nameEn: 'Golden Bauhinia Square', year: '1997',
     desc: '位于会展中心新翼东北面的博览海滨花园，1997 年中央政府赠送香港的“永远盛开的紫荆花”镀金雕塑（高 6 米）矗立广场中央、面朝海港；国旗与区旗旗杆竖立一旁，每天上午 8 时举行升旗仪式，广场一角为高 20 米的香港回归纪念碑。',
-    group: grp, lines: [['雕塑', '永远盛开的紫荆花（镀金，高 6 米）'], ['纪念碑', '香港回归纪念碑（高 20 米）'], ['升旗仪式', '每日上午 8 时']], focus: vec(SX, g + 5, SZ),
+    group: grp, lines: [['雕塑', '永远盛开的紫荆花（镀金，高 6 米）'], ['纪念碑', '香港回归纪念碑（高 20 米）'], ['升旗仪式', '每日上午 8 时']],
   });
   return 1;
 }
@@ -212,16 +203,18 @@ function goldenBauhinia(ctx) {
 function hkcec(ctx) {
   const items = ctx.find('hkcec'); if (!items.length) return 0;
   const byId = Object.fromEntries(items.map((l) => [l.id, l]));
-  const grp = new THREE.Group(); grp.name = 'hkcec';
-  if (byId.w26490011) grp.add(hkcecNewWing(ctx, byId.w26490011, byId.w184761789));
-  if (byId.w26490161) grp.add(hkcecOldWing(ctx, byId.w26490161));
-  if (byId.w79444510) grp.add(hkcecAtrium(ctx, byId.w79444510));
-  if (!grp.children.length) return 0;
+  // 三部分共用一个 Kit：同材质（幕墙、金属屋面等）合并为单个网格
+  const grp = new THREE.Group(); grp.name = 'hkcec'; const K = new Kit(); let parts = 0;
+  if (byId.w26490011) { hkcecNewWing(ctx, byId.w26490011, byId.w184761789, K); parts++; }
+  if (byId.w26490161) { hkcecOldWing(ctx, byId.w26490161, K, grp); parts++; }
+  if (byId.w79444510) { hkcecAtrium(ctx, byId.w79444510, K); parts++; }
+  if (!parts) return 0;
+  K.finish(grp);
   ctx.root.add(grp);
   ctx.register({
     key: 'hkcec', id: 'w26490011', name: '香港会议展览中心', nameEn: 'Hong Kong Convention and Exhibition Centre (HKCEC)', height: '40.5（旧翼拱顶）· 21（新翼屋面）', year: '1988（旧翼）· 1997（新翼）', levels: '旧翼 10 层 · 新翼 5 层',
     desc: '位于湾仔北填海区的香港会议展览中心，旧翼 1988 年落成、新翼 1997 年落成；新翼弧形金属屋面形如展翅，幕墙配横向白色线条，旧翼为拱形网架玻璃屋面。1997 年香港主权移交仪式在新翼举行。',
-    group: grp, lines: [['地址', '湾仔博览道 1 号']], focus: vec(930, 20, 730),
+    group: grp, lines: [['地址', '湾仔博览道 1 号']],
   });
   let n = 1;
   if (byId.w26490011) { try { n += goldenBauhinia(ctx); } catch (e) { console.error('golden bauhinia failed', e); } }

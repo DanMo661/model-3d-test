@@ -1,0 +1,6 @@
+[
+  { "n": "e1_peak_day", "q": "hud=0&time=day&cam=peak" },
+  { "n": "e2_palace_day", "q": "hud=0&time=day&cx=-870&cy=40&cz=-1080&tx=-864&ty=30&tz=-1293&fov=55" },
+  { "n": "e3_xiqu_night", "q": "hud=0&time=night&cx=200&cy=30&cz=-1330&tx=332&ty=20&tz=-1351&fov=55" },
+  { "n": "e4_hsr_day", "q": "hud=0&time=day&cx=120&cy=60&cz=-1380&tx=120&ty=30&tz=-1523&fov=65" }
+]

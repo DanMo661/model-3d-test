@@ -41,7 +41,7 @@ export function buildColiseum(ctx) {
 
 // ================================================================ 黄埔号 The Whampoa（w151397985）：船形商场
 export function buildWhampoa(ctx) {
-  const L = ctx.find('whampoa')[0]; if (!L) return 0; const g = grp(ctx, 'whampoa');
+  const L = ctx.byId('w151397985') || ctx.find('whampoa')[0]; if (!L) return 0; const g = grp(ctx, 'whampoa');
   const ring = ccw(L.r[0]); const c = centroid(ring); const y0 = L.g; const per = perim(ring);
   // 船轴：由船尾（西南）指向船头（东北）
   let bow = ring[0], stern = ring[0]; for (const p of ring) { if (p[1] - p[0] * 0.5 < bow[1] - bow[0] * 0.5) bow = p; if (p[1] - p[0] * 0.5 > stern[1] - stern[0] * 0.5) stern = p; }
@@ -66,7 +66,7 @@ export function buildWhampoa(ctx) {
 
 // ================================================================ 黄埔花园各座（64 座 17 层住宅）
 export function buildWhampoaGarden(ctx) {
-  const Ls = ctx.find('whampoagdn'); if (!Ls.length) return 0; const g = grp(ctx, 'whampoagarden');
+  const Ls = ctx.find('whampoagdn').filter((l) => l.lv === 17); if (!Ls.length) return 0; const g = grp(ctx, 'whampoagarden');
   const tex = facadeTex(12, 17, { wall: 0xf0ece2, wallTop: 0xdcd6c8, bandH: 0.3, glass: 0x3b4a55, glass2: 0x8ea4b0, mullion: 0.08, balcony: true, lit: 0.34, litColors: WARM, seed: 88 }, 88, 24, 10);
   const w = new MB(), r = new MB(); let cx = 0, cz = 0;
   for (const L of Ls) { const ring = simplify(ccw(L.r[0]), 0.5); const h = L.h || 47; w.walls(ring, L.g - 2, L.g + h, { tileW: 12 * 3.3, tileH: 17 * 2.76 }); r.cap(ring, L.g + h, true); const cc2 = centroid(ring); cx += cc2[0]; cz += cc2[1]; }
@@ -90,7 +90,7 @@ export function buildHHPiers(ctx) {
 // ================================================================ 都会海逸酒店（w184765714）/ 九龙海逸君绰酒店（w151396617）
 export function buildHotels(ctx) {
   let n = 0;
-  { const L = ctx.find('hpmetropolis')[0]; if (L) { const g = grp(ctx, 'hpmetropolis'); const ring = simplify(ccw(L.r[0]), 0.8); const c = centroid(ring); const per = perim(ring); const y0 = L.g; const POD = 28, H = 78;
+  { const L = ctx.byId('w184765714') || ctx.find('hpmetropolis')[0]; if (L) { const g = grp(ctx, 'hpmetropolis'); const ring = simplify(ccw(L.r[0]), 0.8); const c = centroid(ring); const per = perim(ring); const y0 = L.g; const POD = 28, H = 78;
     const pod = new MB(); const pt = facadeTex(Math.round(per / 6), 4, { wall: 0xd9d3c8, wallTop: 0xc7c1b6, bandH: 0.18, glass: 0x1f2b33, glass2: 0x6d8794, mullion: 0.04, lit: 0.75, litColors: WARM, seed: 51 }, 51, 24, 12);
     pod.walls(ring, y0 - 2, y0 + POD, { tileW: per, tileH: POD }); pod.mesh(facade({ map: pt.map, emissiveMap: pt.emissiveMap, roughness: 0.5, metalness: 0.25, night: 1.1 }), g, true, 'hpm-podium'); const pr = new MB(); pr.cap(ring, y0 + POD, true); pr.mesh(plain(0xb5b3ae, 0.9), g, false, 'hpm-podroof');
     const tw = new MB(); const tt = facadeTex(Math.round(per / 3.6), 15, { wall: 0x6a5451, wallTop: 0xece8e2, bandH: 0.38, glass: 0x1b262e, glass2: 0x46586a, glassVar: 0.4, mullion: 0.03, lit: 0.55, litColors: WARM, line: 0x8a7672, vary: true }, 52, 24, 10);

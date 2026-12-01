@@ -13,34 +13,52 @@ export function std(opts = {}) {
   const m = new THREE.MeshStandardMaterial({
     color: opts.color ?? 0xffffff, roughness: opts.roughness ?? 0.8, metalness: opts.metalness ?? 0.0, side: opts.side ?? THREE.FrontSide,
     transparent: !!opts.transparent, opacity: opts.opacity ?? 1, envMapIntensity: opts.envMapIntensity ?? 1.0, flatShading: !!opts.flatShading,
-    depthWrite: opts.depthWrite ?? true, vertexColors: !!opts.vertexColors, map: opts.map || null, emissive: new THREE.Color(0x000000),
+    depthWrite: opts.depthWrite ?? true, vertexColors: !!opts.vertexColors, map: opts.map || null,
+    // nightMap：贴图自发光（emissiveMap，如“亮窗图”）只在夜间可见
+    emissive: new THREE.Color(opts.nightMap ? (opts.matEmissive ?? 0xffffff) : 0x000000), emissiveMap: opts.emissiveMap || null,
   });
-  if (opts.emissive !== undefined || opts.spill || opts.show) nightify(m, opts);
+  if (opts.emissive !== undefined || opts.spill || opts.show || opts.nightMap) nightify(m, opts);
+  else if (!opts.map && !opts.vertexColors) m.userData.nk = 'plain';   // 可参与“顶点色合批”的素色材质
   return m;
 }
 
-// 注入：emissive * intensity * uNight (+ 地面路灯光晕 + 灯光秀)
+// 注入：emissive * intensity * uNight (+ 地面路灯光晕 + 灯光秀)。材质带 defines.VH_VEMIS 时改用逐顶点自发光（合批用）。
 export function nightify(m, opts = {}) {
   const hasE = opts.emissive !== undefined, spill = opts.spill ? (opts.spillI ?? 0.35) : 0, show = !!opts.show, flicker = opts.flicker ?? 0;
   const grad = opts.gradY ? opts.gradY : null;   // [yBottom, yTop]: 泛光照明自下而上衰减
   m.onBeforeCompile = (shader) => {
     for (const k of ['uNight', 'uDusk', 'uTime', 'uSunDir', 'uLightTex', 'uLightMeta', 'uShow', 'uShowT']) shader.uniforms[k] = U[k];
     shader.uniforms.uEmis = { value: new THREE.Color(opts.emissive ?? 0x000000) }; shader.uniforms.uEmisI = { value: opts.emissiveIntensity ?? 1 };
-    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;')
-      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * normal);');
-    let f = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;\n' + SHARED_GLSL + '\nuniform vec3 uEmis; uniform float uEmisI;');
+    const vc = m.defines && m.defines.VH_VEMIS !== undefined;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;\n#ifdef VH_VEMIS\nattribute vec3 aEmis; varying vec3 vEmis;\n#endif')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrm = normalize(mat3(modelMatrix) * normal);\n#ifdef VH_VEMIS\nvEmis = aEmis;\n#endif');
+    // 所有“数值参数”都走 uniform：着色器源码只按开关组合不同，程序数量从上百降到十几个
+    // （每个程序首次使用时 D3D11 都要创建一次着色器对象，约几十毫秒；程序越少首帧越快）
+    shader.uniforms.uSpillI = { value: spill }; shader.uniforms.uShowI = { value: opts.showI ?? 0.5 }; shader.uniforms.uFlick = { value: flicker }; shader.uniforms.uNightI = { value: opts.emissiveIntensity ?? 1 };
+    shader.uniforms.uGradY = { value: new THREE.Vector2(grad ? grad[0] : 0, grad ? grad[1] : 1) };
+    let f = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; varying vec3 vWNrm;\n#ifdef VH_VEMIS\nvarying vec3 vEmis;\n#endif\n' + SHARED_GLSL + '\nuniform vec3 uEmis; uniform float uEmisI; uniform float uSpillI; uniform float uShowI; uniform float uFlick; uniform float uNightI; uniform vec2 uGradY;');
     let add = '';
-    if (hasE) { const g = grad ? ` * (1.0 - smoothstep(${grad[0].toFixed(2)}, ${grad[1].toFixed(2)}, vWPos.y))` : ''; add += flicker ? `totalEmissiveRadiance += uEmis * uEmisI * uNight * (1.0 + ${flicker.toFixed(3)} * sin(uTime * 9.0 + vWPos.y * 0.7))${g};` : `totalEmissiveRadiance += uEmis * uEmisI * uNight${g};`; }
-    if (spill) add += `{ float lmS = texture2D(uLightTex, (vWPos.xz - uLightMeta.xy) * uLightMeta.zw).r; totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * uNight * lmS * exp(-max(0.0, vWPos.y - 4.0) / 22.0) * ${spill.toFixed(3)} * (0.4 + 0.6 * abs(vWNrm.y)); }`;
-    if (show) add += `{ float wv = sin(vWPos.x * 0.011 - uShowT * 2.2 + vWPos.z * 0.006); vec3 sc = 0.5 + 0.5 * cos(6.2831 * (wv + vec3(0.0, 0.33, 0.67)) + uShowT); totalEmissiveRadiance += sc * uShow * ${((opts.showI ?? 0.5)).toFixed(3)} * (0.35 + 0.65 * abs(vWNrm.y)) ; }`;
+    if (hasE) { const tail = (flicker ? ' * (1.0 + uFlick * sin(uTime * 9.0 + vWPos.y * 0.7))' : '') + (grad ? ' * (1.0 - smoothstep(uGradY.x, uGradY.y, vWPos.y))' : '');
+      add += `#ifdef VH_VEMIS\n totalEmissiveRadiance += vEmis * uNight${tail};\n#else\n totalEmissiveRadiance += uEmis * uEmisI * uNight${tail};\n#endif\n`; }
+    if (spill) add += `{ float lmS = texture2D(uLightTex, (vWPos.xz - uLightMeta.xy) * uLightMeta.zw).r; totalEmissiveRadiance += vec3(1.0, 0.72, 0.42) * uNight * lmS * exp(-max(0.0, vWPos.y - 4.0) / 22.0) * uSpillI * (0.4 + 0.6 * abs(vWNrm.y)); }`;
+    if (show) add += `{ float wv = sin(vWPos.x * 0.011 - uShowT * 2.2 + vWPos.z * 0.006); vec3 sc = 0.5 + 0.5 * cos(6.2831 * (wv + vec3(0.0, 0.33, 0.67)) + uShowT); totalEmissiveRadiance += sc * uShow * uShowI * (0.35 + 0.65 * abs(vWNrm.y)) ; }`;
+    if (opts.nightMap) add += 'totalEmissiveRadiance *= uNight * uNightI;';
     f = f.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + add);
     shader.fragmentShader = f;
   };
-  m.customProgramCacheKey = () => `std|${hasE}|${spill}|${show}|${flicker}|${opts.showI ?? 0}|${grad ? grad.join(',') : ''}`;
+  const vc = m.defines && m.defines.VH_VEMIS !== undefined;
+  m.customProgramCacheKey = () => `std|${hasE}|${spill > 0}|${show}|${flicker > 0}|${!!grad}|${vc}|${!!opts.nightMap}`;
+  // 供静态合批去重用：相同的夜间发光参数才能共用材质
+  m.userData.nk = [opts.emissive ?? null, opts.emissiveIntensity ?? 1, spill, show, flicker, grad || null, opts.showI ?? 0, opts.nightMap ? 'nm' : ''].join('|');
   return m;
 }
 
-export const glass = (opts = {}) => std({ color: opts.color ?? 0x8fb0cc, roughness: opts.roughness ?? 0.12, metalness: opts.metalness ?? 0.75, envMapIntensity: opts.envMapIntensity ?? 1.3, ...opts });
+// 反射玻璃：夜间环境贴图很暗，若不补一点底色会全黑。默认给一个很暗的蓝灰底（仅夜间可见），可被 opts.emissive 覆盖。
+export const glass = (opts = {}) => {
+  const o = { color: opts.color ?? 0x8fb0cc, roughness: opts.roughness ?? 0.12, metalness: opts.metalness ?? 0.75, envMapIntensity: opts.envMapIntensity ?? 1.3, ...opts };
+  if (o.emissive === undefined) { o.emissive = o.nightColor ?? 0x141c2e; o.emissiveIntensity = o.nightI ?? 0.9; }
+  return std(o);
+};
 export const concrete = (color = 0x8a8884, opts = {}) => std({ color, roughness: 0.92, ...opts });
 export const metal = (color = 0xb8bcc0, opts = {}) => std({ color, roughness: 0.35, metalness: 0.9, ...opts });
 export const paint = (color, opts = {}) => std({ color, roughness: 0.55, ...opts });
@@ -61,8 +79,8 @@ export function textTexture(text, opts = {}) {
 export function sign(text, opts = {}) {
   const tex = textTexture(text, opts);
   const mat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.6, metalness: 0, emissive: new THREE.Color(opts.emissive ?? 0xffffff), emissiveMap: tex, emissiveIntensity: 0.0, side: opts.side ?? THREE.DoubleSide, depthWrite: false });
-  mat.onBeforeCompile = (s) => { s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * ' + (opts.glow ?? 2.2).toFixed(2) + ' + 0.08;'); };
-  mat.customProgramCacheKey = () => 'sign' + (opts.glow ?? 2.2);
+  mat.onBeforeCompile = (s) => { s.uniforms.uNight = U.uNight; s.uniforms.uGlow = { value: opts.glow ?? 2.2 }; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uGlow;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * uGlow + 0.08;'); };
+  mat.customProgramCacheKey = () => 'sign';
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(opts.width ?? 40, (opts.width ?? 40) * (opts.h ?? 128) / (opts.w ?? 512)), mat);
   return mesh;
 }
@@ -86,5 +104,21 @@ export function extrude(rings, y0, y1, mat, opts = {}) {
   g.rotateX(Math.PI / 2); g.translate(0, y1, 0);   // extrude 沿 +z → 旋转后向下
   if (opts.curveSteps) { const g2 = g.clone(); }
   const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.castShadow = !!opts.shadow; return m;
+}
+// 由 std() 创建的“素色”材质的可合批信息：返回 nk 字符串；null 表示不可合批
+export function bakeInfo(m) {
+  if (!m || m.type !== 'MeshStandardMaterial' || !m.isMeshStandardMaterial) return null;
+  if (m.map || m.emissiveMap || m.normalMap || m.roughnessMap || m.metalnessMap || m.aoMap || m.alphaMap || m.bumpMap || m.displacementMap || m.transparent || m.alphaTest > 0) return null;
+  if (m.userData.nk === undefined || (m.userData.nk || '').endsWith('|nm')) return null;   // 带贴图自发光的不参与合批
+  if (m.defines && m.defines.VH_VEMIS !== undefined) return null;   // 已是合批材质
+  return m.userData.nk;
+}
+// 为一批“素色 std 材质”生成带顶点色 + 逐顶点自发光的合批材质（颜色差异烘进顶点属性）
+export function bakeMaterial(nk, proto) {
+  let opts = {};
+  if (nk !== 'plain') { const [e, ei, sp, sh, fl, gr, si] = nk.split('|'); opts = { emissive: (e === 'null' || e === '') ? undefined : (/^\d+$/.test(e) ? Number(e) : e), emissiveIntensity: parseFloat(ei), spill: sp !== '0', spillI: parseFloat(sp), show: sh === 'true', flicker: parseFloat(fl), gradY: (!gr || gr === 'null') ? undefined : gr.split(',').map(Number), showI: parseFloat(si) }; }
+  const m = std({ color: 0xffffff, roughness: proto.roughness, metalness: proto.metalness, side: proto.side, envMapIntensity: proto.envMapIntensity, flatShading: proto.flatShading, ...opts });
+  m.vertexColors = true; m.defines = Object.assign({}, m.defines, { VH_VEMIS: 1 }); m.userData.noBatch = true;
+  return m;
 }
 export { U };

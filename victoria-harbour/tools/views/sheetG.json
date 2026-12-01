@@ -1,0 +1,8 @@
+[
+  { "n": "g1_piers_day", "q": "hud=0&time=day&cx=-480&cy=22&cz=640&tx=-420&ty=14&tz=330&fov=62" },
+  { "n": "g2_pier7_night", "q": "hud=0&time=night&cx=-380&cy=16&cz=250&tx=-294&ty=14&tz=339&fov=55" },
+  { "n": "g3_wheel_night", "q": "hud=0&time=night&cx=-250&cy=24&cz=700&tx=-230&ty=34&tz=517&fov=55" },
+  { "n": "g4_wheel_day", "q": "hud=0&time=day&cx=-150&cy=20&cz=640&tx=-230&ty=34&tz=517&fov=55" },
+  { "n": "g5_cityhall_cfa_day", "q": "hud=0&time=day&cx=-330&cy=30&cz=700&tx=-340&ty=22&tz=900&fov=62" },
+  { "n": "g6_north_towers_day", "q": "hud=0&time=day&cx=60&cy=120&cz=1450&tx=-40&ty=110&tz=1130&fov=60" }
+]

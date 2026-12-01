@@ -12,6 +12,8 @@ const mime = {
   '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.glsl': 'text/plain; charset=utf-8',
 };
 
+// 大文件（data/*.bin 等）缓存到内存，避免多个并行验收页面反复读盘
+const cache = new Map();
 const server = http.createServer(async (req, res) => {
   try {
     const url = new URL(req.url, 'http://localhost');
@@ -21,7 +23,8 @@ const server = http.createServer(async (req, res) => {
     if (!file.startsWith(root + sep) && file !== root) { res.writeHead(403); res.end('Forbidden'); return; }
     const s = await stat(file);
     if (s.isDirectory()) { res.writeHead(302, { Location: url.pathname + '/' }); res.end(); return; }
-    const data = await readFile(file);
+    let data = cache.get(file);
+    if (!data) { data = await readFile(file); if (/\.(bin|json)$/.test(file) && data.length > 65536) cache.set(file, data); }
     res.writeHead(200, {
       'Content-Type': mime[extname(file).toLowerCase()] || 'application/octet-stream',
       'Cache-Control': 'no-cache',

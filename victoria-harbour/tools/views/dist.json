@@ -1,0 +1,6 @@
+[
+  { "n": "d1_hud_dusk", "base": "file:///D:/Work_Project/%E6%A8%A1%E5%9E%8B3D%E6%B5%8B%E8%AF%95/victoria-harbour/dist/victoria-harbour.html", "q": "time=dusk", "wait": 8000 },
+  { "n": "d2_peak_night", "base": "file:///D:/Work_Project/%E6%A8%A1%E5%9E%8B3D%E6%B5%8B%E8%AF%95/victoria-harbour/dist/victoria-harbour.html", "q": "time=night&cam=peak&hud=0", "wait": 8000 },
+  { "n": "d3_ferry_day", "base": "file:///D:/Work_Project/%E6%A8%A1%E5%9E%8B3D%E6%B5%8B%E8%AF%95/victoria-harbour/dist/victoria-harbour.html", "q": "time=day&cam=ferry&hud=0", "wait": 14000 },
+  { "n": "d4_west_night", "base": "file:///D:/Work_Project/%E6%A8%A1%E5%9E%8B3D%E6%B5%8B%E8%AF%95/victoria-harbour/dist/victoria-harbour.html", "q": "time=night&cam=west&hud=0", "wait": 8000 }
+]

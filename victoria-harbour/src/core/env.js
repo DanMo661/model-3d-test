@@ -16,11 +16,11 @@ export function bindShared(uniforms) { for (const k of SHARED) uniforms[k] = U[k
 // 时刻预设：太阳方位角(罗盘, 顺时针从北起) / 高度角、颜色、强度
 export const PRESETS = {
   day:   { label: '白天', clock: '15:10', sunAz: 232, sunEl: 42, sunI: 2.2, sunCol: 0xfff4e6, night: 0, dusk: 0, exposure: 0.9, fogD: 0.00011, hemiSky: 0x9fb9d8, hemiGround: 0x4a443c, hemiI: 0.8,
-           zenith: 0x3b6fb8, horizon: 0xc9d5df, glow: 0x000000, envI: 0.9, bloom: 0.18, bloomThr: 1.1, bloomRadius: 0.2 },
+           zenith: 0x3b6fb8, horizon: 0xc9d5df, glow: 0x000000, envI: 0.9, bloom: 0.18, bloomThr: 1.1, bloomRadius: 0.2, ring: 0x2c3038 },
   dusk:  { label: '黄昏', clock: '18:05', sunAz: 251, sunEl: -2.5, sunI: 0.0, sunCol: 0xffa56a, night: 0.9, dusk: 1, exposure: 1.1, fogD: 0.00013, hemiSky: 0x3a4a78, hemiGround: 0x1c1814, hemiI: 0.7,
-           zenith: 0x0f1a40, horizon: 0x2e3a58, glow: 0xff8a4a, envI: 0.8, bloom: 0.35, bloomThr: 0.9, bloomRadius: 0.25 },
+           zenith: 0x0f1a40, horizon: 0x2e3a58, glow: 0xff8a4a, envI: 0.8, bloom: 0.35, bloomThr: 0.9, bloomRadius: 0.25, ring: 0x3a2418 },
   night: { label: '夜景', clock: '20:00', sunAz: 300, sunEl: -35, sunI: 0.0, sunCol: 0x000000, night: 1, dusk: 0, exposure: 1.3, fogD: 0.00012, hemiSky: 0x1a2038, hemiGround: 0x3a2a1c, hemiI: 0.5,
-           zenith: 0x070a16, horizon: 0x2a2630, glow: 0xff9a55, envI: 0.6, bloom: 0.5, bloomThr: 0.85, bloomRadius: 0.3 },
+           zenith: 0x070a16, horizon: 0x2a2630, glow: 0xff9a55, envI: 0.6, bloom: 0.5, bloomThr: 0.85, bloomRadius: 0.3, ring: 0x5a3a1c, ringI: 1.6 },
 };
 
 const SKY_VERT = `varying vec3 vDir; void main() { vDir = (modelMatrix * vec4(position, 1.0)).xyz - cameraPosition; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
@@ -78,46 +78,55 @@ export function buildEnv(scene, renderer) {
 
   const pmrem = new THREE.PMREMGenerator(renderer);
   let envTex = null;
-  // 环境贴图只含天空穹顶：fromScene 会把 sky 临时挂到 envScene，之后挂回主场景
+  // 环境贴图只含天空穹顶 + 一圈“城市暖光带”（让玻璃幕墙在夜间反射到城市灯光）。fromScene 会把 sky 临时挂到 envScene，之后挂回主场景
   const envScene = new THREE.Scene();
+  const cityRing = new THREE.Mesh(new THREE.CylinderGeometry(26000, 26000, 1500, 64, 1, true), new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.BackSide }));
+  cityRing.position.y = 500; cityRing.raycast = () => {}; envScene.add(cityRing);
   const _refreshEnv = () => { envScene.add(sky); const rt = pmrem.fromScene(envScene, 0.0, 1, 40000); scene.add(sky); if (envTex) envTex.dispose(); envTex = rt.texture; scene.environment = envTex; };
 
   scene.fog = new THREE.FogExp2(0x1c2030, 0.00013);
 
-  const cur = { name: 'dusk', p: PRESETS.dusk, smooth: { night: 0.9, dusk: 1, sunI: 1.1, exposure: 1.15 } };
+  const C = (v) => new THREE.Color(v), V = (v) => new THREE.Vector3(v);
+  const cur = { name: 'dusk', p: PRESETS.dusk, smooth: { night: 0.9, dusk: 1, sunI: 0, exposure: 1.1, hemiI: 0.7, zenith: C(PRESETS.dusk.zenith), horizon: C(PRESETS.dusk.horizon), glow: C(PRESETS.dusk.glow), hemiSky: C(PRESETS.dusk.hemiSky), hemiGround: C(PRESETS.dusk.hemiGround), sunDir: V() } };
   const dirFromAzEl = (az, el, out) => { const a = THREE.MathUtils.degToRad(az), e = THREE.MathUtils.degToRad(el); return out.set(Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)); };
-  let sunShadowTarget = new THREE.Vector3();
+  let sunShadowTarget = new THREE.Vector3(), envDirty = true;
+  const tmpA = new THREE.Color(), tmpB = new THREE.Color(), tmpC = new THREE.Color(), tmpV = new THREE.Vector3();
 
-  function setPreset(name, instant = false) {
-    if (!PRESETS[name]) return; cur.name = name; cur.p = PRESETS[name];
-    if (instant) { Object.assign(cur.smooth, { night: cur.p.night, dusk: cur.p.dusk, sunI: cur.p.sunI, exposure: cur.p.exposure }); dirFromAzEl(cur.p.sunAz, cur.p.sunEl, U.uSunDir.value); applyNow(); }
-  }
-  function applyNow() {
+  // 把当前平滑状态写入所有 uniform / 灯光
+  function apply(s) {
     const p = cur.p;
-    U.uNight.value = p.night; U.uDusk.value = p.dusk;
-    U.uZenith.value.set(p.zenith); U.uHorizon.value.set(p.horizon); U.uGlow.value.set(p.glow); U.uFog.value.copy(U.uHorizon.value).lerp(U.uZenith.value, 0.25);
-    scene.fog.color.copy(U.uFog.value); scene.fog.density = p.fogD;
-    sun.color.set(p.sunCol); sun.intensity = p.sunI; sun.position.copy(U.uSunDir.value).multiplyScalar(2500);
-    moon.intensity = p.night * 0.12; moon.position.copy(U.uMoonDir.value).multiplyScalar(2500);
-    hemi.color.set(p.hemiSky); hemi.groundColor.set(p.hemiGround); hemi.intensity = p.hemiI;
-    ambient.color.set(0xffd9b0); ambient.intensity = p.night * 0.22 + p.dusk * 0.06;
-    scene.environmentIntensity = p.envI; U.uExposure.value = p.exposure;
-    _refreshEnv();
-  }
-  // 平滑过渡：夜间系数 / 暮色系数 / 太阳强度 / 曝光
-  const tmpA = new THREE.Color(), tmpB = new THREE.Color();
-  function update(dt) {
-    const p = cur.p; const k = 1 - Math.exp(-dt * 2.2);
-    cur.smooth.night += (p.night - cur.smooth.night) * k; cur.smooth.dusk += (p.dusk - cur.smooth.dusk) * k; cur.smooth.sunI += (p.sunI - cur.smooth.sunI) * k; cur.smooth.exposure += (p.exposure - cur.smooth.exposure) * k;
-    const s = cur.smooth;
     U.uNight.value = s.night; U.uDusk.value = s.dusk;
-    U.uZenith.value.copy(tmpA.set(p.zenith)); U.uHorizon.value.copy(tmpB.set(p.horizon)); U.uGlow.value.set(p.glow);
-    U.uFog.value.copy(U.uHorizon.value).lerp(U.uZenith.value, 0.45); scene.fog.color.copy(U.uFog.value); scene.fog.density = p.fogD;
-    sun.intensity = s.sunI; sun.color.set(p.sunCol); sun.position.copy(U.uSunDir.value).multiplyScalar(2500);
-    moon.intensity = s.night * 0.12; hemi.intensity = p.hemiI * (1 - 0.0 * s.night); ambient.intensity = s.night * 0.22 + s.dusk * 0.06;
-    scene.environmentIntensity = p.envI;
+    U.uZenith.value.copy(s.zenith); U.uHorizon.value.copy(s.horizon); U.uGlow.value.copy(s.glow);
+    U.uFog.value.copy(s.horizon).lerp(s.zenith, 0.45); scene.fog.color.copy(U.uFog.value); scene.fog.density = p.fogD;
+    U.uSunDir.value.copy(s.sunDir);
+    sun.intensity = s.sunI; sun.color.set(p.sunCol); sun.position.copy(s.sunDir).multiplyScalar(2500);
+    moon.intensity = s.night * 0.12; moon.position.copy(U.uMoonDir.value).multiplyScalar(2500);
+    hemi.color.copy(s.hemiSky); hemi.groundColor.copy(s.hemiGround); hemi.intensity = s.hemiI;
+    ambient.color.set(0xffd9b0); ambient.intensity = s.night * 0.22 + s.dusk * 0.06;
+    scene.environmentIntensity = p.envI; U.uExposure.value = s.exposure;
     // 阴影相机跟随目标点
     sun.target.position.copy(sunShadowTarget); sun.target.updateMatrixWorld();
+  }
+  function snap() {
+    const p = cur.p, s = cur.smooth;
+    Object.assign(s, { night: p.night, dusk: p.dusk, sunI: p.sunI, exposure: p.exposure, hemiI: p.hemiI });
+    s.zenith.set(p.zenith); s.horizon.set(p.horizon); s.glow.set(p.glow); s.hemiSky.set(p.hemiSky); s.hemiGround.set(p.hemiGround); dirFromAzEl(p.sunAz, p.sunEl, s.sunDir);
+    apply(s); refreshEnvNow();
+  }
+  function refreshEnvNow() { const p = cur.p; cityRing.material.color.set(p.ring ?? 0x333333).multiplyScalar(p.ringI ?? 1); _refreshEnv(); envDirty = false; }
+  function setPreset(name, instant = false) {
+    if (!PRESETS[name]) return; cur.name = name; cur.p = PRESETS[name]; envDirty = true;
+    if (instant) snap();
+  }
+  // 平滑过渡：夜间系数 / 暮色系数 / 太阳强度与方向 / 曝光 / 天空与半球光颜色；过渡结束后刷新一次环境贴图
+  function update(dt) {
+    const p = cur.p, s = cur.smooth; const k = 1 - Math.exp(-dt * 2.2);
+    s.night += (p.night - s.night) * k; s.dusk += (p.dusk - s.dusk) * k; s.sunI += (p.sunI - s.sunI) * k; s.exposure += (p.exposure - s.exposure) * k; s.hemiI += (p.hemiI - s.hemiI) * k;
+    s.zenith.lerp(tmpA.set(p.zenith), k); s.horizon.lerp(tmpB.set(p.horizon), k); s.glow.lerp(tmpC.set(p.glow), k);
+    s.hemiSky.lerp(tmpA.set(p.hemiSky), k); s.hemiGround.lerp(tmpB.set(p.hemiGround), k);
+    dirFromAzEl(p.sunAz, p.sunEl, tmpV); s.sunDir.lerp(tmpV, k).normalize();
+    apply(s);
+    if (envDirty && Math.abs(s.night - p.night) < 0.02 && Math.abs(s.dusk - p.dusk) < 0.02 && Math.abs(s.sunI - p.sunI) < 0.03) refreshEnvNow();
   }
   function setShadowCenter(v, radius = 420) {
     sunShadowTarget.copy(v);
@@ -125,5 +134,5 @@ export function buildEnv(scene, renderer) {
   }
   setShadowCenter(new THREE.Vector3(0, 0, 0));
   setPreset('dusk', true);
-  return { sky, sun, moon, hemi, ambient, setPreset, update, setShadowCenter, refreshEnv: _refreshEnv, get name() { return cur.name; }, get preset() { return cur.p; } };
+  return { sky, sun, moon, hemi, ambient, setPreset, update, setShadowCenter, refreshEnv: refreshEnvNow, get name() { return cur.name; }, get preset() { return cur.p; } };
 }

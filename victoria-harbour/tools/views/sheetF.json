@@ -1,0 +1,8 @@
+[
+  { "n": "f1_central_day", "q": "hud=0&time=day&cx=-430&cy=60&cz=520&tx=-450&ty=120&tz=1000&fov=60" },
+  { "n": "f2_central_night", "q": "hud=0&time=night&cx=-430&cy=60&cz=520&tx=-450&ty=120&tz=1000&fov=60" },
+  { "n": "f3_center_night", "q": "hud=0&time=night&cx=-960&cy=80&cz=780&tx=-957&ty=170&tz=598&fov=55" },
+  { "n": "f4_hopewell_day", "q": "hud=0&time=day&cx=780&cy=290&cz=1500&tx=781&ty=330&tz=1698&fov=50" },
+  { "n": "f5_peaktower_day", "q": "hud=0&time=day&cx=-1900&cy=430&cz=1600&tx=-1444&ty=410&tz=2076&fov=45" },
+  { "n": "f6_cwb_night", "q": "hud=0&time=night&cx=2050&cy=60&cz=880&tx=2050&ty=100&tz=1200&fov=60" }
+]

@@ -19,7 +19,7 @@ export function nightMapMat(m, k = 1.0) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uNK;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * uNK;');
   };
-  m.customProgramCacheKey = () => 'nightmap|' + k.toFixed(2);
+  m.customProgramCacheKey = () => 'nightmap';   // 强度 k 走 uniform，所有材质共用一份着色器程序
   return m;
 }
 
@@ -50,11 +50,11 @@ export function curtainTex(o) {
     const winH = (sp ? (1 - sp.f) : 1) * dy * ppm - fw, winW = dx * ppm - fw, spH = sp ? sp.f * dy * ppm : 0;
     const rowLit = lit > 0 && o.litRows && R() < o.litRows ? 0.3 + 0.4 * R() : 0;
     for (let i = 0; i < nx; i++) {
-      const px = i * dx * ppm + fw / 2, py = cy0 + fw / 2, xm = px / ppm;
+      const px = i * dx * ppm + fw / 2, py = cy0 + fw / 2, mx = px / ppm;   // mx：列中心（米）。注意不要用 xm，它与上面的金属度画布上下文重名
       let g = [glass[0], glass[1], glass[2]]; const v = (R() - 0.5) * 2 * gv; g = [g[0] + v, g[1] + v, g[2] + v];
       let ov = null;
       for (const r of o.rows || []) if (yBot >= r.y0 - 1e-6 && yTop <= r.y1 + 1e-6) ov = r.color;
-      for (const cc of o.cols || []) if (xm >= cc.x && xm < cc.x + cc.w) ov = cc.color;
+      for (const cc of o.cols || []) if (mx >= cc.x && mx < cc.x + cc.w) ov = cc.color;
       if (ov) g = ov;
       if (o.top != null && yBot >= o.top - 1e-6) g = o.topColor ?? frame;
       x.fillStyle = css(g); x.fillRect(px, py, winW, winH); xm.fillStyle = mrGlass; xm.fillRect(px, py, winW, winH);
@@ -94,7 +94,7 @@ export function curtainMat(tex, o = {}) {
 
 // ---------------------------------------------------------------- 几何
 /**
- * 放样：ring = [[x,z],...]，levels = [{ y, s, cx?, cz? }]（s 为相对 ring 中心的缩放）。
+ * 放样：ring = [[x,z],...]，levels = [{ y, s, cx?, cz?, off? }]（s 为相对 ring 中心的缩放；off = 每顶点 [dx,dz] 偏移数组，用于立面缺口）。
  * 侧面法线逐面朝外；UV: u = 沿周长累计长度（米），v = 高度（米）——配 tile 贴图时 repeat 取 1/贴图米数。
  */
 export function loft(ring, levels, o = {}) {
@@ -103,7 +103,7 @@ export function loft(ring, levels, o = {}) {
   const uSc = o.uScale ?? 1, vSc = o.vScale ?? 1, v0 = o.v0 ?? 0;   // UV：(周长米)/uScale，(y − v0)/vScale；默认均为米
   const pos = [], nrm = [], uv = [], idx = [];
   const per = [0]; for (let i = 1; i <= n; i++) { const a = ring[i - 1], b = ring[i % n]; per.push(per[i - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); }
-  const P = (i, L) => [cx + (ring[i][0] - cx) * (L.s ?? 1), L.y, cz + (ring[i][1] - cz) * (L.s ?? 1)];
+  const P = (i, L) => { const of = L.off ? L.off[i] : [0, 0]; return [cx + (ring[i][0] - cx) * (L.s ?? 1) + of[0], L.y, cz + (ring[i][1] - cz) * (L.s ?? 1) + of[1]]; };   // off：逐顶点偏移（用于立面缺口）
   for (let k = 0; k + 1 < levels.length; k++) {
     const A = levels[k], B = levels[k + 1];
     for (let i = 0; i < n; i++) {
@@ -128,8 +128,8 @@ export function loft(ring, levels, o = {}) {
   g.setIndex(idx);
   return g;
 }
-/** 顶盖（水平多边形，法线朝上）。scale 相对 center */
-export function capGeometry(ring, y, scale = 1, center = null) {
+/** 顶盖（水平多边形）。scale 相对 center；down=true 时法线朝下（用作架空层底板） */
+export function capGeometry(ring, y, scale = 1, center = null, down = false) {
   let cx = 0, cz = 0; for (const p of ring) { cx += p[0]; cz += p[1]; } cx /= ring.length; cz /= ring.length; if (center) { cx = center[0]; cz = center[1]; }
   let pts = ring.map(([x, z]) => new THREE.Vector2(cx + (x - cx) * scale, cz + (z - cz) * scale));
   if (THREE.ShapeUtils.isClockWise(pts)) pts = pts.reverse();
@@ -137,6 +137,7 @@ export function capGeometry(ring, y, scale = 1, center = null) {
   const pos = [], uv = [], idx = [];
   for (const p of pts) { pos.push(p.x, y, p.y); uv.push(p.x / 8, p.y / 8); }
   for (const t of tris) idx.push(t[0], t[2], t[1]);   // xy 逆时针 → xz 平面朝上需翻转
+  if (down) for (let i = 0; i < idx.length; i += 3) { const t = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = t; }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx);
   g.computeVertexNormals(); return g;
 }

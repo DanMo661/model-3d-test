@@ -1,6 +1,6 @@
 // 香港文化中心：向后倾斜的弧形屋面（"展翅 / 风帆"），米灰偏粉的花岗岩饰面，底部为通透的玻璃门厅与斜柱。1989 年。
 import * as THREE from 'three';
-import { Parts, loftX, cap, walls, lit, texMat, canvasOf, toTex, offsetRing, strut, V, clamp, ringArea } from './lib.js';
+import { Parts, vc, loftX, cap, walls, lit, texMat, canvasOf, toTex, offsetRing, strut, V, clamp, ringArea } from './lib.js';
 import { std } from '../../core/mats.js';
 
 // 竖向肋纹花岗岩饰面（10 m × 10 m 一块）
@@ -35,9 +35,9 @@ export function buildCultural(ctx, list) {
   const P = new Parts();
   const rib = toTex(ribCanvas());
   const massM = texMat(rib, { flood: 0xd8e6ff, floodI: 0.62, gradY: [g + 6, g + 56], roughness: 0.8 });
-  const soffitM = lit(0xcfc0b4, { flood: 0xffe6c4, floodI: 0.5 });
+  const soffitM = vc(0xcfc0b4, { flood: 0xffe0c0, floodI: 0.5, roughness: 0.85 });
   const glassBase = std({ color: 0x2b3742, roughness: 0.2, metalness: 0.6, emissive: 0xffe4bc, emissiveIntensity: 1.3 });
-  const strutM = lit(0xe6d8cc, { flood: 0xffe8cc, floodI: 0.8 });
+  const strutM = vc(0xe6d8cc, { flood: 0xffe0c0, floodI: 0.5, roughness: 0.85 });
   const gMass = P.g(massM), gSof = P.g(soffitM);
   const y0 = g + 6; // 上部体量从 6 m 起，底部为退进的玻璃门厅
   loftX(gMass, gMass, westPoly, y0, (x) => fW(x) - 6, 1.5, 'x');

@@ -12,8 +12,15 @@ const GROUND_FRAG = `
 varying vec3 vWPos; varying float vLit; varying vec3 vWNrm; varying vec3 vCol;
 #include <fog_pars_fragment>
 ${SHARED_GLSL}
+float h21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h21(i), h21(i + vec2(1, 0)), f.x), mix(h21(i + vec2(0, 1)), h21(i + vec2(1, 1)), f.x), f.y); }
 void main() {
   vec3 c0 = vCol;
+  // 地表细节噪声（两层；高频层随像素足迹增大而淡出，避免远处闪烁）
+  float foot = fwidth(vWPos.x) + fwidth(vWPos.z);
+  float hf = 1.0 - smoothstep(0.4, 2.5, foot);
+  float nz = vnoise(vWPos.xz * 0.045) * 0.6 + mix(0.5, vnoise(vWPos.xz * 0.6), hf) * 0.4;
+  c0 *= 0.74 + 0.5 * nz;
   vec3 n = normalize(vWNrm); if (!gl_FrontFacing) n = -n;
   // 漫反射：太阳 + 半球 + 环境（简化：用 hemisphere 近似）
   float ndl = max(dot(n, uSunDir), 0.0);
@@ -31,14 +38,15 @@ void main() {
 const groundUniforms = () => Object.assign({}, THREE.UniformsLib.fog, { uTime: U.uTime, uNight: U.uNight, uDusk: U.uDusk, uSunDir: U.uSunDir, uLightTex: U.uLightTex, uLightMeta: U.uLightMeta });
 export function terrainMaterial() { return new THREE.ShaderMaterial({ uniforms: groundUniforms(), vertexShader: GROUND_VERT, fragmentShader: GROUND_FRAG, fog: true }); }
 
-const colUrban = new THREE.Color(0x34332f), colPark = new THREE.Color(0x3a5a24), colWood = new THREE.Color(0x223817), colRock = new THREE.Color(0x55524a), colWater = new THREE.Color(0x1e3332), colForestHigh = new THREE.Color(0x2a431a);
+const colUrban = new THREE.Color(0x34332f), colPark = new THREE.Color(0x3a5a24), colWood = new THREE.Color(0x1e3214), colRock = new THREE.Color(0x55524a), colWater = new THREE.Color(0x1e3332), colForestHigh = new THREE.Color(0x263d18);
 const tmpC = new THREE.Color();
 export function groundColor(code, h, slope, r, out) {
   if (code === 3) out.copy(colWater);
   else if (code === 1) out.copy(colPark);
   else if (code === 2) out.copy(colWood).lerp(colForestHigh, THREE.MathUtils.clamp(h / 500, 0, 1));
   else out.copy(h > 60 ? colForestHigh : colUrban);
-  if (slope > 0.55 && code !== 0) out.lerp(colRock, THREE.MathUtils.clamp((slope - 0.55) * 2.0, 0, 1));
+  // 香港的山坡大都被树林覆盖，只有很陡的壁面才露出岩石
+  if (slope > 1.15 && code !== 0) out.lerp(colRock, THREE.MathUtils.clamp((slope - 1.15) * 1.4, 0, 1));
   const v = 0.86 + 0.28 * r; out.multiplyScalar(v);
   return out;
 }

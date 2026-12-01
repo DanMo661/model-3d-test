@@ -1,18 +1,18 @@
 // 维港文化汇 Victoria Dockside：K11 MUSEA（2019，弧形玻璃幕墙 + 白色横向飘板 + 退台绿化屋顶）、K11 ARTUS 寓馆（基座 37 m 之上 14 层）、K11 ATELIER 塔楼（274 m，66 层，内含瑰丽酒店）。
 import * as THREE from 'three';
-import { Parts, walls, cap, lit, facMat, tileSet, loftX, V, offsetRing, ringBBox, ringCentroid, clipX } from './lib.js';
+import { Parts, vc, walls, cap, lit, facMat, tileSet, loftX, V, offsetRing, ringBBox, ringCentroid, clipX } from './lib.js';
 import { sign, glass, std } from '../../core/mats.js';
 
 export function buildDockside(ctx, list) {
   let n = 0; const g = list[0].g;
-  const musea = list.find((l) => l.key === 'k11musea'), artus = list.find((l) => l.key === 'artus'), atelier = list.find((l) => l.key === 'k11atelier');
+  const musea = ctx.find('k11musea')[0], artus = ctx.find('artus')[0], atelier = ctx.find('k11atelier')[0];
   // ---------------- K11 MUSEA
   if (musea) {
     const P = new Parts(); const ring = musea.r[0]; const H = musea.h; // 37
     const band = facMat(tileSet('band', { seed: 51, cols: 12, rows: 2, bay: 3, floor: 5.3, band: 0.52, bandC: 236, mullionC: [140, 144, 148], lit: 0.62, coolRatio: 0.25 }), { winI: 1.3, flood: 0xffffff, floodI: 0.28 });
     const gold = facMat(tileSet('glass', { seed: 52, cols: 8, rows: 1, bay: 4, floor: 9, panes: 4, mullionC: [196, 158, 92], lit: 0.9, skyTop: [120, 110, 90], skyBot: [70, 60, 48] }), { winI: 1.8, coolRatio: 0 });
-    const slabM = lit(0xf1efe8, { flood: 0xffffff, floodI: 0.35, roughness: 0.6 });
-    const greenM = lit(0x5d7a3c, { roughness: 1 });
+    const slabM = vc(0xf1efe8, { flood: 0xffffff, floodI: 0.25, roughness: 0.85 });
+    const greenM = vc(0x5d7a3c, { roughness: 0.85 });
     // 基座两层（金色格网高层店面）+ 上部逐层退台（向海一侧形成露台）
     const gGold = P.g(gold), gBand = P.g(band), gSlab = P.g(slabM), gGreen = P.g(greenM);
     walls(gGold, ring, g, g + 9, { tileW: 32, tileH: 9, bay: 4, yBase: g }); cap(gSlab, [ring], g + 9, { uvScale: 0.1 });
@@ -32,7 +32,7 @@ export function buildDockside(ctx, list) {
   if (artus) {
     const P = new Parts(); const ring = artus.r[0]; const top = artus.h; const y0 = musea ? musea.h : 37;
     const band = facMat(tileSet('band', { seed: 61, cols: 12, rows: 2, bay: 3.2, floor: 4.2, band: 0.55, bandC: 232, mullionC: [130, 134, 140], lit: 0.5, coolRatio: 0.15 }), { winI: 1.3, flood: 0xfff4e6, floodI: 0.25 });
-    const slabM = lit(0xf1efe8, { roughness: 0.6, flood: 0xffffff, floodI: 0.3 });
+    const slabM = vc(0xf1efe8, { flood: 0xffffff, floodI: 0.25, roughness: 0.85 });
     const gB = P.g(band), gS = P.g(slabM);
     walls(gB, ring, g + y0, g + top, { tileW: 38.4, tileH: 8.4, bay: 3.2, yBase: g + y0 }); cap(gS, [offsetRing(ring, 0.6)], g + top, { uvScale: 0.1 }); walls(gS, offsetRing(ring, 0.6), g + top - 0.8, g + top, {});
     for (const [x0, z0, x1, z1, h] of [[1100, -470, 1132, -456, 5], [1062, -462, 1082, -452, 3.5]]) { const r = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]; walls(gS, r, g + top, g + top + h, {}); cap(gS, [r], g + top + h, {}); }
@@ -45,14 +45,14 @@ export function buildDockside(ctx, list) {
     const P = new Parts(); const ring = atelier.r[0]; const H = atelier.h; // 274
     const fh = H / atelier.lv; const bb = ringBBox(ring); const xSplit = bb.x0 + bb.w * 0.5;
     const fin = facMat(tileSet('glass', { seed: 71, cols: 10, rows: 6, bay: 1.5, floor: fh, mullionW: 0.1, mullionC: [196, 200, 204], lit: 0.3, coolRatio: 0.6, skyTop: [88, 100, 118], skyBot: [28, 34, 44] }), { winI: 1.1, flood: 0xdfe8ff, floodI: 0.16 });
-    const roofM = lit(0x9a9a98, { roughness: 0.9 }); const greenM = lit(0x5d7a3c, { roughness: 1 });
+    const roofM = vc(0x9a9a98, { roughness: 0.85 }); const greenM = vc(0x5d7a3c, { roughness: 0.85 });
     const gF = P.g(fin), gR = P.g(roofM), gG = P.g(greenM);
     // 西半较低（约 215 m，顶部绿化平台），东半至 274 m
     loftX(gF, gR, ring, g, (x) => (x < xSplit ? 215 : H), 2.0, 'x');
     const er = clipX(ring, xSplit, true);
     const crown = std({ color: 0xf4f6fa, roughness: 0.5, emissive: 0xe8f0ff, emissiveIntensity: 2.2 });
     walls(P.g(crown), offsetRing(er, 0.15), g + H - 2.2, g + H - 0.6, {});
-    const [cx, cz] = ringCentroid(er); const mech = [[cx - 9, cz - 7], [cx + 9, cz - 7], [cx + 9, cz + 7], [cx - 9, cz + 7]]; walls(gR, mech, g + H, g + H + 7, {}); cap(gR, [mech], g + H + 7, {}); P.add(gR, new THREE.CylinderGeometry(0.25, 0.3, 12, 6).translate(cx, g + H + 13, cz));
+    const [cx, cz] = ringCentroid(er); const mech = [[cx - 9, cz - 7], [cx + 9, cz - 7], [cx + 9, cz + 7], [cx - 9, cz + 7]]; walls(gR, mech, g + H, g + H + 7, {}); cap(gR, [mech], g + H + 7, {}); P.add(roofM, new THREE.CylinderGeometry(0.25, 0.3, 12, 6).translate(cx, g + H + 13, cz));   // 桅杆：原来误传了几何桶 gR 当材质
     const grp = P.mesh('k11atelier'); ctx.root.add(grp);
     const sg = sign('K11 ATELIER', { width: 26, color: '#ffffff', emissive: '#ffffff', glow: 2.4, w: 1024, h: 200, weight: '600' }); sg.position.set(cx, g + H - 12, bb.z0 + 0.6); grp.add(sg);
     ctx.register({ key: 'k11atelier', id: atelier.id, name: 'K11 ATELIER（维港文化汇塔楼）', nameEn: 'K11 ATELIER Victoria Dockside', height: 274, year: '2019', levels: '66', desc: '维港文化汇的 274 米主塔楼（建筑高度 274.5 米），KPF 设计，下部为瑰丽酒店（Rosewood Hong Kong，2019 年开业），上部为 K11 ATELIER 写字楼。', group: grp, lines: [['建筑高度', '274.5 m'], ['塔楼内容', '瑰丽酒店 · K11 ATELIER 写字楼'], ['设计', 'Kohn Pedersen Fox']], focus: V(cx, g + 150, cz) });

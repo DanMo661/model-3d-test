@@ -17,8 +17,8 @@ export function buildBuoys(ctx, list, paintCol) {
     g.position.set(b.p[0], 0, b.p[1]); ctx.root.add(g);
     const isRed = b.col === 'red';
     ctx.register({ key: 'buoy', name: isRed ? '红色侧标浮标' : '绿色侧标浮标', nameEn: isRed ? 'Red Lateral Mark Buoy (Port Hand)' : 'Green Lateral Mark Buoy (Starboard Hand)', group: g,
-      desc: isRed ? '香港采用 IALA 海上浮标系统 A 区（左红右绿）：自东向西进入维港时，红色浮标位于左侧（港岛一侧）。' : '香港采用 IALA 海上浮标系统 A 区（左红右绿）：自东向西进入维港时，绿色浮标位于右侧（九龙一侧）。',
-      lines: [['类型', '圆柱形侧标，顶灯夜间闪光'], ['灯质', isRed ? '红光，每 5 秒闪一次' : '绿光，每 5 秒闪一次'], ['位置', `约 (${Math.round(b.p[0])}, ${Math.round(b.p[1])})（场景坐标）`]], focus: new THREE.Vector3(b.p[0], 3, b.p[1]) });
+      desc: (isRed ? '香港采用 IALA 海上浮标系统 A 区（左红右绿）：自东向西进入维港时，红色浮标位于左侧（港岛一侧）。' : '香港采用 IALA 海上浮标系统 A 区（左红右绿）：自东向西进入维港时，绿色浮标位于右侧（九龙一侧）。') + '本场景中的具体位置为示意，未与海图逐一核实。',
+      lines: [['类型', '圆柱形侧标，顶灯夜间闪光'], ['灯质', isRed ? '红光，每 5 秒闪一次' : '绿光，每 5 秒闪一次'], ['位置', `约 (${Math.round(b.p[0])}, ${Math.round(b.p[1])})（场景坐标）`]], });
     buoys.push({ g, lamp, isRed, ph: b.p[0] * 0.01 });
   }
   ctx.onUpdate.push((dt, t) => {

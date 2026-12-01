@@ -59,7 +59,7 @@ function norm(a) { const l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l
 export const faceNormal = (a, b, c) => norm(cross(sub(b, a), sub(c, a)));
 
 export class Geo {
-  constructor() { this.p = []; this.n = []; this.uv = []; this.i = []; this.c = 0; }
+  constructor() { this.p = []; this.n = []; this.uv = []; this.col = []; this.i = []; this.c = 0; this.cur = [1, 1, 1]; }
   get tris() { return this.i.length / 3; }
   // 四边形。nrm 省略 → 用面法线；[x,y,z] → 期望法线（自动纠正绕序）；[[x,y,z]×4] → 每顶点法线（用于平滑曲面）
   quad(p0, p1, p2, p3, uvs, nrm) {
@@ -73,14 +73,14 @@ export class Geo {
       nn = [want, want, want, want];
     }
     const b = this.c;
-    for (let k = 0; k < 4; k++) { const p = pts[k]; this.p.push(p[0], p[1], p[2]); this.n.push(nn[k][0], nn[k][1], nn[k][2]); this.uv.push(uu[k][0], uu[k][1]); }
+    for (let k = 0; k < 4; k++) { const p = pts[k]; this.p.push(p[0], p[1], p[2]); this.n.push(nn[k][0], nn[k][1], nn[k][2]); this.uv.push(uu[k][0], uu[k][1]); this.col.push(this.cur[0], this.cur[1], this.cur[2]); }
     this.i.push(b, b + 1, b + 2, b, b + 2, b + 3); this.c += 4;
   }
   tri(a, b, c, uvs, nrm) {
     let pts = [a, b, c], uu = uvs || [[0, 0], [1, 0], [0, 1]], nn;
     const f = faceNormal(a, b, c);
     if (nrm && Array.isArray(nrm[0])) { nn = nrm; } else { const want = nrm || f; if (f[0] * want[0] + f[1] * want[1] + f[2] * want[2] < 0) { pts = [a, c, b]; uu = [uu[0], uu[2], uu[1]]; } nn = [want, want, want]; }
-    const b0 = this.c; for (let k = 0; k < 3; k++) { const p = pts[k]; this.p.push(p[0], p[1], p[2]); this.n.push(nn[k][0], nn[k][1], nn[k][2]); this.uv.push(uu[k][0], uu[k][1]); }
+    const b0 = this.c; for (let k = 0; k < 3; k++) { const p = pts[k]; this.p.push(p[0], p[1], p[2]); this.n.push(nn[k][0], nn[k][1], nn[k][2]); this.uv.push(uu[k][0], uu[k][1]); this.col.push(this.cur[0], this.cur[1], this.cur[2]); }
     this.i.push(b0, b0 + 1, b0 + 2); this.c += 3;
   }
   // 平移
@@ -90,6 +90,7 @@ export class Geo {
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
     g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(this.n), 3));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.uv), 2));
+    g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 3));
     g.setIndex(this.c > 65000 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
     return g;
   }
@@ -203,8 +204,11 @@ export function tileSet(style, o = {}) {
   xr.fillStyle = rgb(0, o.rough ?? 230, o.metal ?? 0); xr.fillRect(0, 0, W, H);
   const skyTop = o.skyTop || [150, 172, 196], skyBot = o.skyBot || [62, 78, 98];
   const warm = [255, 214, 160], cool = [214, 230, 255], win = o.win || [30, 40, 52];
+  // 夜间亮灯按"整层"成簇（玻璃幕墙/横带立面）：某些层整体亮、某些层整体暗，更像真实办公楼
+  const rowRnd = rng((o.seed ?? 11) * 7 + 3); const rowOn = []; for (let r = 0; r < rows; r++) rowOn.push(rowRnd() < (o.floorLit ?? 0.72));
+  const clustered = style === 'glass' || style === 'gold' || style === 'band';
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    const x0 = c * px, y0 = r * px; const rv = rnd(), lit = rv < litRatio, bri = 0.5 + rnd() * 0.5, cool = rnd() < (o.coolRatio ?? 0.4), tint = 0.86 + rnd() * 0.28, half = rnd() < 0.18;
+    const x0 = c * px, y0 = r * px; const rv = rnd(), lit = (clustered ? rowOn[r] && rv < Math.min(0.92, litRatio / 0.72) : rv < litRatio), bri = clustered ? 0.6 + rnd() * 0.4 : 0.5 + rnd() * 0.5, cool = rnd() < (o.coolRatio ?? 0.4), tint = 0.86 + rnd() * 0.28, half = rnd() < (clustered ? 0.06 : 0.18);
     const em = (x, y, w, h) => { if (!lit) return; const k = cool ? cool : warm; xe.fillStyle = rgb(k[0] * bri, k[1] * bri, k[2] * bri); if (half) xe.fillRect(x, y, w * (rv < 0.5 ? 0.5 : 1), h); else xe.fillRect(x, y, w, h); };
     const gcol = (yy, h) => { const t = clamp((yy - y0) / px, 0, 1); const k = lerp(skyTop[2] / skyBot[2], 1, t); return rgb(lerp(skyTop[0], skyBot[0], t) * tint, lerp(skyTop[1], skyBot[1], t) * tint, lerp(skyTop[2], skyBot[2], t) * tint); };
     if (style === 'stone' || style === 'hotel' || style === 'winwall') {
@@ -245,16 +249,20 @@ export function tileSet(style, o = {}) {
  */
 export function nightMat(m, o = {}) {
   const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey;
-  const winI = o.winI ?? 0, floodI = o.floodI ?? 0, grad = o.gradY || null;
+  // 量化参数，减少着色器程序数量（draw call 切换程序开销）
+  const q = (v, s) => Math.round(v / s) * s;
+  const winI = o.winI ? q(o.winI, 0.3) : 0, floodI = o.floodI ? Math.max(0.25, q(o.floodI, 0.25)) : 0, grad = o.gradY ? [q(o.gradY[0], 20), q(o.gradY[1], 20)] : null;
   m.onBeforeCompile = (shader, renderer) => { if (prev && prev !== m.onBeforeCompile) prev.call(m, shader, renderer);
     shader.uniforms.uNight = U.uNight; shader.uniforms.uFlood = { value: new THREE.Color(o.flood ?? 0xffe0b0) };
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLitPos;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n{ vec4 lp = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\nlp = instanceMatrix * lp;\n#endif\nvLitPos = (modelMatrix * lp).xyz; }');
+    // 数值参数全部走 uniform（源码只按开关组合不同），着色器程序数量大幅减少
+    shader.uniforms.uWinI = { value: winI }; shader.uniforms.uFloodI = { value: floodI }; shader.uniforms.uGradT = { value: new THREE.Vector2(grad ? grad[0] : 0, grad ? grad[1] : 1) };
     let code = '';
-    if (m.emissiveMap) code += `totalEmissiveRadiance *= uNight * ${winI.toFixed(3)};\n`;
-    if (floodI > 0) code += `totalEmissiveRadiance += diffuseColor.rgb * uFlood * ${floodI.toFixed(3)} * uNight${grad ? ` * (1.0 - smoothstep(${grad[0].toFixed(2)}, ${grad[1].toFixed(2)}, vLitPos.y))` : ''};\n`;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLitPos; uniform vec3 uFlood; uniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + code); };
+    if (m.emissiveMap) code += `totalEmissiveRadiance *= uNight * uWinI;\n`;
+    if (floodI > 0) code += `totalEmissiveRadiance += diffuseColor.rgb * uFlood * uFloodI * uNight${grad ? ' * (1.0 - smoothstep(uGradT.x, uGradT.y, vLitPos.y))' : ''};\n`;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLitPos; uniform vec3 uFlood; uniform float uNight; uniform float uWinI; uniform float uFloodI; uniform vec2 uGradT;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + code); };
   const isProto = prev === THREE.Material.prototype.onBeforeCompile;
-  m.customProgramCacheKey = () => (isProto ? '' : prevKey.call(m) + '|') + `tst|${m.emissiveMap ? 1 : 0}|${winI}|${floodI}|${grad ? grad.join(',') : ''}`;
+  m.customProgramCacheKey = () => (isProto ? '' : prevKey.call(m) + '|') + `tst|${m.emissiveMap ? 1 : 0}|${floodI > 0 ? 1 : 0}|${grad ? 1 : 0}`;
   return m;
 }
 
@@ -262,6 +270,23 @@ export function nightMat(m, o = {}) {
 export function facMat(tex, o = {}) {
   const m = new THREE.MeshStandardMaterial({ color: o.color ?? 0xffffff, map: tex.map, emissiveMap: o.winI ? tex.emi : null, emissive: new THREE.Color(o.winI ? 0xffffff : 0x000000), roughnessMap: tex.rm, metalnessMap: tex.rm, roughness: o.rough ?? 1, metalness: o.metal ?? 1, side: o.side ?? THREE.FrontSide, envMapIntensity: o.envMapIntensity ?? 1.0 });
   return nightMat(m, o);
+}
+// 共享贴图组缓存（同一名字只生成一次，节省显存与着色器）
+const SET_CACHE = new Map();
+export function getSet(name, style, o) { if (!SET_CACHE.has(name)) SET_CACHE.set(name, tileSet(style, o)); return SET_CACHE.get(name); }
+
+/**
+ * 标准塔楼/楼块：按真实轮廓生成带窗格的墙面 + 平屋顶（+ 短边素面 + 机房 + 冠灯）。
+ * o: { g, y0, h, set, mat: facMat 参数, capMat, plainMat, minBay, roofBox:[cx,cz,w,d,h], crown:{y0,y1,mat}, noCap }
+ */
+export function towerBlock(P, ring, o) {
+  const g = o.g, y0 = g + (o.y0 || 0), top = y0 + o.h; const set = o.set; const mat = facMat(set, o.mat || {}); const gw = P.g(mat);
+  const info = walls(gw, ring, y0, top, { tileW: set.tileW, tileH: set.tileH, bay: set.bay, yBase: y0, minBay: o.minBay ?? 2 });
+  if (o.plainMat) { const gp = P.g(o.plainMat); for (const e of info) if (e.skipped) gp.quad(V(e.a[0], y0, e.a[1]), V(e.b[0], y0, e.b[1]), V(e.b[0], top, e.b[1]), V(e.a[0], top, e.a[1]), null, V(e.n[0], 0, e.n[1])); }
+  if (!o.noCap) cap(P.g(o.capMat), [ring], top, { uvScale: 0.1 });
+  if (o.roofBox) { const [cx, cz, w, d, h] = o.roofBox; const r = [[cx - w / 2, cz - d / 2], [cx + w / 2, cz - d / 2], [cx + w / 2, cz + d / 2], [cx - w / 2, cz + d / 2]]; walls(P.g(o.capMat), r, top, top + h, {}); cap(P.g(o.capMat), [r], top + h, {}); }
+  if (o.crown) { const c = o.crown; walls(P.g(c.mat), offsetRing(ring, 0.12), top + c.y0, top + c.y1, {}); }
+  return mat;
 }
 /** 纯色材质 + 夜间泛光（按颜色调制） */
 export function lit(color, o = {}) {
@@ -277,21 +302,34 @@ export function canvasOf(w, h, draw) { const [c, x] = mk(w, h); draw(x, w, h); r
 export const toTex = (c, srgb = true) => canvasTex(c, srgb);
 
 // ---------------------------------------------------------------- 装配：按材质合并
+/** 顶点色"标记材质"：同一夜间参数、同一表面属性的纯色构件合并为一个网格（减少 draw call）。只能配合 Parts.g / Parts.add 使用；需要真实材质（如 InstancedMesh）时用 lit() */
+export function vc(color, o = {}) { return { __vc: true, color: new THREE.Color(color), o }; }
+const qs = (v, s) => Math.round(v / s) * s;
+const vcKey = (o) => `vc|${qs(o.roughness ?? 0.85, 0.1)}|${qs(o.metalness ?? 0, 0.1)}|${o.side ?? 0}|${o.flood ?? 0}|${o.floodI ? Math.max(0.25, qs(o.floodI, 0.25)) : 0}|${o.gradY ? o.gradY.map((v) => qs(v, 20)).join(',') : ''}`;
+function vcMat(o) { const m = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: o.roughness ?? 0.85, metalness: o.metalness ?? 0, side: o.side ?? THREE.FrontSide, envMapIntensity: o.envMapIntensity ?? 1.0 }); return nightMat(m, { ...o, winI: 0 }); }
 export class Parts {
-  constructor() { this.geos = new Map(); this.raw = new Map(); this.tris = 0; }
-  g(mat) { let g = this.geos.get(mat); if (!g) { g = new Geo(); this.geos.set(mat, g); } return g; }
-  add(mat, geo, matrix) { if (matrix) geo.applyMatrix4(matrix); if (!this.raw.has(mat)) this.raw.set(mat, []); this.raw.get(mat).push(geo); this.tris += (geo.index ? geo.index.count : geo.attributes.position.count) / 3; return geo; }
-  mesh(name) { const grp = new THREE.Group(); grp.name = name; let tris = this.tris;
-    for (const [mat, g] of this.geos) { if (!g.c) continue; const m = new THREE.Mesh(g.build(), mat); m.castShadow = true; m.receiveShadow = true; grp.add(m); tris += g.tris; }
-    for (const [mat, list] of this.raw) { const geos = list.map((x) => (x.index ? x.toNonIndexed() : x)); for (const x of geos) { if (!x.attributes.uv) x.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); }
-      const pos = [], nrm = [], uv = []; for (const x of geos) { pos.push(...x.attributes.position.array); nrm.push(...x.attributes.normal.array); uv.push(...x.attributes.uv.array); }
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2));
-      const existing = this.geos.get(mat); const merged = existing && existing.c ? mergeBuf([g, existing.build()]) : g; if (existing) existing.c = 0;
+  constructor() { this.geos = new Map(); this.raw = new Map(); this.vcOpts = new Map(); this.tris = 0; }
+  keyOf(mat) { return mat && mat.__vc ? vcKey(mat.o) : mat; }
+  g(mat) { const key = this.keyOf(mat); let g = this.geos.get(key); if (!g) { g = new Geo(); this.geos.set(key, g); if (mat.__vc) this.vcOpts.set(key, mat.o); }
+    if (!mat.__vc) return g;
+    // 顶点色：返回轻量包装，每次写入前设置当前颜色（避免同一 Geo 被不同颜色交替使用时串色）
+    const c = mat.color, col = [c.r, c.g, c.b]; return { quad: (...a) => { g.cur = col; g.quad(...a); }, tri: (...a) => { g.cur = col; g.tri(...a); }, get c() { return g.c; }, get tris() { return g.tris; } }; }
+  add(mat, geo, matrix) {
+    if (matrix) geo.applyMatrix4(matrix); if (geo.index) geo = geo.toNonIndexed(); if (!geo.attributes.uv) geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(geo.attributes.position.count * 2), 2));
+    const key = this.keyOf(mat);
+    if (mat.__vc) { const n = geo.attributes.position.count, c = new Float32Array(n * 3); for (let i = 0; i < n; i++) { c[i * 3] = mat.color.r; c[i * 3 + 1] = mat.color.g; c[i * 3 + 2] = mat.color.b; } geo.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (!this.vcOpts.has(key)) this.vcOpts.set(key, mat.o); }
+    if (!this.raw.has(key)) this.raw.set(key, []); this.raw.get(key).push(geo); this.tris += geo.attributes.position.count / 3; return geo; }
+  mesh(name) {
+    const grp = new THREE.Group(); grp.name = name; let tris = this.tris;
+    for (const [mat, g] of this.geos) { if (typeof mat === 'string' || !g.c) continue; const m = new THREE.Mesh(g.build(), mat); m.castShadow = true; m.receiveShadow = true; grp.add(m); tris += g.tris; }
+    for (const [mat, list] of this.raw) { if (typeof mat === 'string') continue; const g = mergeBuf(list, false); const existing = this.geos.get(mat); const merged = existing && existing.c ? mergeBuf([g, existing.build()], false) : g; if (existing) existing.c = 0;
       const m = new THREE.Mesh(merged, mat); m.castShadow = true; m.receiveShadow = true; grp.add(m); }
+    for (const [key, g] of this.geos) { if (typeof key !== 'string') continue; const list = this.raw.get(key) || []; if (!g.c && !list.length) continue; const parts = [...list]; if (g.c) parts.push(g.build());
+      const merged = parts.length === 1 ? parts[0] : mergeBuf(parts, true); const m = new THREE.Mesh(merged, vcMat(this.vcOpts.get(key))); m.castShadow = true; m.receiveShadow = true; m.name = 'vc'; grp.add(m); tris += (merged.index ? merged.index.count : merged.attributes.position.count) / 3; }
     grp.userData.tris = Math.round(tris); return grp; }
 }
-function mergeBuf(list) { const pos = [], nrm = [], uv = []; for (const x of list) { const y = x.index ? x.toNonIndexed() : x; pos.push(...y.attributes.position.array); nrm.push(...y.attributes.normal.array); uv.push(...y.attributes.uv.array); }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); return g; }
+function mergeBuf(list, withColor) { const pos = [], nrm = [], uv = [], col = []; for (const x of list) { const y = x.index ? x.toNonIndexed() : x; const n = y.attributes.position.count; pos.push(...y.attributes.position.array); nrm.push(...y.attributes.normal.array); uv.push(...y.attributes.uv.array); if (withColor) { if (y.attributes.color) col.push(...y.attributes.color.array); else for (let i = 0; i < n; i++) col.push(1, 1, 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3)); g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(nrm), 3)); g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(uv), 2)); if (withColor) g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(col), 3)); return g; }
 
 // 实例化网格
 export function instanced(geo, mat, mats4, name = '') { const im = new THREE.InstancedMesh(geo, mat, mats4.length); mats4.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; im.castShadow = true; im.receiveShadow = true; im.name = name; return im; }

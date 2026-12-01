@@ -1,0 +1,8 @@
+[
+  { "n": "b1_central_night", "q": "hud=0&time=night&cam=central" },
+  { "n": "b2_central_day", "q": "hud=0&time=day&cam=central" },
+  { "n": "b3_tst_waterfront_day", "q": "hud=0&time=day&cx=520&cy=10&cz=-250&tx=640&ty=20&tz=-400&fov=60" },
+  { "n": "b4_tst_pier_night", "q": "hud=0&time=night&cx=380&cy=14&cz=-250&tx=520&ty=15&tz=-420&fov=62" },
+  { "n": "b5_westkl_night", "q": "hud=0&time=night&cx=-520&cy=40&cz=-900&tx=-450&ty=60&tz=-1250&fov=62" },
+  { "n": "b6_icc_day", "q": "hud=0&time=day&cx=-300&cy=60&cz=-1050&tx=-380&ty=220&tz=-1480&fov=55" }
+]

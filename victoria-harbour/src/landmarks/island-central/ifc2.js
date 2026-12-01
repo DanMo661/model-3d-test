@@ -9,7 +9,7 @@ export function buildIFC2(ctx) {
   const ring = L.r[0]; const O = ringCenter(ring); const g0 = L.g;
   const H = 415.8, roofH = 385, topScale = 0.88;            // 屋面 385 m，冠部鳍片最高至 415.8 m
   const per = perimeter(ring);
-  const tex = curtainTex({ w: per, h: H, ppm: 4, cell: [1.5, 4.6], glass: [128, 152, 178], glassVar: 14, frame: [236, 240, 244], frameW: 1.6, subGrid: [1, 2], subColor: [222, 228, 234], lit: 0.32, litWarm: 0.25, litRows: 0.22, seed: 21, glassRough: 0.1, glassMetal: 0.72, frameRough: 0.5, frameMetal: 0.08 });
+  const tex = curtainTex({ w: per, h: H, ppm: 3, cell: [1.5, 4.6], glass: [128, 152, 178], glassVar: 14, frame: [236, 240, 244], frameW: 1.6, subGrid: [1, 2], subColor: [222, 228, 234], lit: 0.32, litWarm: 0.25, litRows: 0.22, seed: 21, glassRough: 0.1, glassMetal: 0.72, frameRough: 0.5, frameMetal: 0.08 });
   const mat = curtainMat(tex, { envMapIntensity: 1.3 });
   // 塔身：底部略外扩（基座），向上收分
   g.add(mesh(loft(ring, [{ y: g0 - 2, s: 1.04 }, { y: g0 + 30, s: 1.04 }, { y: g0 + 42, s: 1.0 }, { y: g0 + roofH, s: topScale }], { uScale: per, vScale: H, v0: g0 }), mat));

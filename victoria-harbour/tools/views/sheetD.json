@@ -1,0 +1,8 @@
+[
+  { "n": "d1_palace_day", "q": "hud=0&time=day&cx=-870&cy=40&cz=-1080&tx=-864&ty=30&tz=-1293&fov=55" },
+  { "n": "d2_xiqu_night", "q": "hud=0&time=night&cx=470&cy=25&cz=-1300&tx=332&ty=20&tz=-1351&fov=55" },
+  { "n": "d3_hsr_day", "q": "hud=0&time=day&cx=60&cy=120&cz=-1300&tx=120&ty=20&tz=-1523&fov=60" },
+  { "n": "d4_peak_day", "q": "hud=0&time=day&cam=peak" },
+  { "n": "d5_coliseum_day", "q": "hud=0&time=day&cx=1760&cy=45&cz=-1180&tx=1844&ty=20&tz=-1270&fov=50" },
+  { "n": "d6_mplus_day", "q": "hud=0&time=day&cx=-500&cy=30&cz=-1000&tx=-506&ty=45&tz=-1197&fov=55" }
+]

@@ -1,6 +1,10 @@
 # 维多利亚港 3D 实景 — 架构与协作约定
 
-项目目录：`D:\Work_Project\victoria-harbour\`（three.js r170 + esbuild，零依赖静态服务器）。
+> **2026-11-27 更新**：项目已随工作区整理迁移到 `D:\Work_Project\模型3D测试\victoria-harbour\`（旧路径 `D:\Work_Project\victoria-harbour\` 已不存在）。它现在是 git 仓库 `模型3D测试`（公开仓）的一部分：**不要 git commit / add**，不要在项目外写文件，`shots/`、`data/`、`ref/`、`node_modules/`、`dist/` 已 gitignore。
+> **2026-12-01 补充**（性能与稳定性，新增材质/模块必须遵守）：① 着色器程序数量决定首帧快慢——`onBeforeCompile` 里**所有数值参数都要走 uniform**，`customProgramCacheKey` 只区分“源码结构是否不同”（开关组合）。反例：`'facade-' + 每个材质独有的 id` 会让每个材质都编一份程序。② **不要开关灯光的 `castShadow`**（会改变所有程序的参数而全部重编）；夜间无阴影的做法是把阴影相机移到远处（main.js `syncRenderState`）。③ `renderer.compileAsync` 必须在绑定了渲染目标的状态下调用（main.js `precompile()`），否则编出来的程序与 EffectComposer 的正式渲染不匹配。④ 材质必须用 `std()`（或至少是真正的 `THREE.Material`）创建；把几何桶/普通对象当材质传给 `Mesh` 会被 `sanitizeMaterials` 换成灰色占位并在控制台报错。⑤ 含逐帧动画的模块：调用了 `ctx.onUpdate.push` 的模块，其登记的全部对象都不会参与静态合批——请把动画物体单独拆成一个模块文件并在 `src/landmarks/index.js` 的 `LOADERS` 登记（参考 `island-wheel.js`）。⑥ 加载期间主循环不渲染重场景（`if (!world.ready) return`），否则每个 `await` 都会被一帧重渲染拖慢（曾使加载从 1.5 s 变成 12 s）。
+> **核心层修复记录**（2026-11-27）：① `glass()` 夜间不再全黑（默认带极暗蓝灰底色，可用 `nightColor/nightI` 调整，仍可被 `emissive` 覆盖）；环境贴图现在含一圈“城市暖光带”，且切换时刻后会自动刷新。② HUD 切换白天/夜景时太阳方向、天空色、半球光都会平滑过渡（之前只对 URL 参数生效）。③ `ctx.register` 会自动从模型包围盒计算 `pick.focus / pick.radius`，信息卡新增“飞到这里”按钮；你不需要传 focus。④ 高架道路（bridge）跨海处桥面至少高出水面 13 m；昂船洲大桥（名称含 Stonecutters/昂船洲）的道路带固定在 53 m。⑤ 地标总装改为逐模块动态 import + try/catch；`ctx.onUpdate` 每帧调用。⑥ 通用楼群数据为压缩格式 v2（由 city.js 解码，无需关心）。
+
+项目目录：`D:\Work_Project\模型3D测试\victoria-harbour\`（three.js r170 + esbuild，零依赖静态服务器）。命令一律在该目录下执行。
 目标：依据真实数据 1:1 还原香港维多利亚港两岸（不可杜撰街景），可 3D 交互，建模精致，光影真实，界面全中文。
 
 ## 坐标与数据（已就绪，直接使用）
@@ -50,9 +54,9 @@ export function build(ctx) {
 powershell -ExecutionPolicy Bypass -File tools/cdp-shot.ps1 -Url "http://127.0.0.1:8125/?hud=0&time=dusk&cx=<x>&cy=<y>&cz=<z>&tx=<x>&ty=<y>&tz=<z>&fov=45" -Out shots/<name>.png -WaitMs 9000 -W 1280 -H 640 -Dpr 1
 ```
 - `time=dusk|night|day`；机位预设 `cam=tst|peak|central|aerial|west`；`cx..fov` 自由机位（**北 = -z，南 = +z，东 = +x**）。
-- `hide=buildings,terrain,roads,piers,coast,water,sky,avi` 可隐藏对应图层以单独检查你的地标。
+- `hide=buildings,terrain,roads,piers,coast,water,sky,avi,fb,trees` 可隐藏对应图层以单独检查你的地标；`hideLm=key,id` 隐藏指定地标；`show=1` 开启幻彩咏香江；`pick=x,y` 加载后模拟一次点击（验证信息卡）。
 - 服务器已在 `http://127.0.0.1:8125/` 运行（若打不开：在项目目录后台运行 `node server.mjs 8125`，node 路径 `C:\Users\Administrator\.dsh\dsh-runtimes\dsh-primary-runtime\dependencies\node\bin\node.exe`）。
-- 每次输出会附带 `console:` 行，**必须为 (empty)**（无着色器错误/异常）。`__diag` 中 `landmarks` 为已登记地标数。
+- 每次输出会附带 `console:` 行，**必须为 (empty)**（无着色器错误/异常）。`__diag` 中 `landmarks` 为已登记地标数，`lmNaN` 为含 NaN 顶点的地标列表（必须不出现）。
 - 请对每个地标至少检查：白天近景、夜景近景、从对岸/山顶远景。完成后把代表性的 1–2 张截图路径写进汇报。
 
 ## 船只模块接口（src/boats/）

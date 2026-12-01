@@ -3,6 +3,7 @@ dist/
 data/
 ref/
 *.log
+shots/
 # the two playable scenes ship their single-file build: it is the double-click entry
 !hoshino-mart-3d/dist/
 !pelican-saturn-bus/dist/

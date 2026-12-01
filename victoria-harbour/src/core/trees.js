@@ -21,13 +21,15 @@ export function buildTrees(tm, h16, use) {
   const inZone = (x, z) => (Math.hypot(x + 1300, z - 1200) < 3300) || (z < -3700 && z > -6300 && x > -4800 && x < 5200) || (x < -1300 && x > -3300 && z > 200 && z < 1400);
   const pts = [];
   const step = 2; // 每 2 格（≈25 m）一个候选
-  const PEAK_CAM = [-2080, 1385];   // 太平山顶机位：附近 55 m 内不放树
-  for (let r = 0; r < tm.ny; r += step) for (let c = 0; c < tm.nx; c += step) {
+  const PEAK_CAM = [-2084, 1350];   // 太平山顶机位（卢吉道观景平台及其向海视线）：附近 70 m 内不放树
+  for (let r = 0; r < tm.ny; r += 1) for (let c = 0; c < tm.nx; c += 1) {
     const i = r * tm.nx + c; const code = use[i]; if (code !== 2 && !(code === 1 && hash32(i) < 0.3)) continue;
     const x = tm.x0 + c * tm.dx, z = tm.z0 + r * tm.dz; if (!inZone(x, z)) continue;
-    if (Math.hypot(x - PEAK_CAM[0], z - PEAK_CAM[1]) < 60) continue;
+    const dL = Math.hypot(x - PEAK_CAM[0], z - PEAK_CAM[1]); const nearLookout = dL < 450;   // 卢吉道观景台周围的山坡：每格都考虑，其余每 2 格
+    if (!nearLookout && (r % step || c % step)) continue;
+    if (dL < 60) continue;
     const h = h16[i] * 0.1; if (h < 8) continue;
-    const rnd = hash32(i * 3 + 7); if (rnd > 0.62) continue;
+    const rnd = hash32(i * 3 + 7); if (rnd > (nearLookout ? 0.96 : 0.62)) continue;
     pts.push([x + (rnd - 0.5) * tm.dx * 1.6, h - 0.3, z + (hash32(i * 5 + 1) - 0.5) * tm.dz * 1.6, hash32(i * 11 + 3), hash32(i * 13 + 5)]);
   }
   const n = pts.length; if (!n) return null;

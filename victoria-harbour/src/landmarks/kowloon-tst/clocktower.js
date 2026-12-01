@@ -1,6 +1,6 @@
 // 尖沙咀钟楼（前九广铁路总站钟楼）：红砖 + 白色花岗岩隅石与横带的方形钟塔，四面钟面，顶部凉廊与穹顶、旗杆。1915 年，44 m。
 import * as THREE from 'three';
-import { Parts, cap, walls, lathe, cylinder, texMat, canvasOf, toTex, lit, V, ringCentroid, rng, offsetRing } from './lib.js';
+import { Parts, vc, cap, walls, lathe, cylinder, texMat, canvasOf, toTex, lit, V, ringCentroid, rng, offsetRing } from './lib.js';
 
 const TAU = Math.PI * 2;
 // 钟楼立面贴图：一张 = 一个墙面（宽 7.1 m × 高 29.2 m，自地面 1.0 m 至 30.2 m）
@@ -49,10 +49,10 @@ export function buildClockTower(ctx, list) {
   let k0 = 0, best = 0; for (let k = 0; k < ring.length; k++) { const a = ring[k], b = ring[(k + 1) % ring.length]; const l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l > best) { best = l; k0 = k; } }
   const a = ring[k0], b = ring[(k0 + 1) % ring.length]; const rot = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
   const P = new Parts();
-  const graniteM = lit(0xd9d3c5, { flood: 0xffd7a0, floodI: 0.75, roughness: 0.75 });
-  const brickM = lit(0x9c4b35, { flood: 0xffc27a, floodI: 0.7, roughness: 0.9 });
-  const whiteM = lit(0xf1ede3, { flood: 0xfff1dc, floodI: 0.6, roughness: 0.6 });
-  const darkM = lit(0x232323, { roughness: 0.5, metalness: 0.4 });
+  const graniteM = vc(0xd9d3c5, { flood: 0xffcf94, floodI: 0.75, roughness: 0.8 });
+  const brickM = vc(0x9c4b35, { flood: 0xffcf94, floodI: 0.75, roughness: 0.8 });
+  const whiteM = vc(0xf1ede3, { flood: 0xffcf94, floodI: 0.75, roughness: 0.8 });
+  const darkM = vc(0x232323, { roughness: 0.5, metalness: 0.4 });
   const shaftM = texMat(toTex(faceCanvas(false)), { flood: 0xffc888, floodI: 0.72, gradY: [g, g + 52], roughness: 0.85 });
   const shaftDoorM = texMat(toTex(faceCanvas(true)), { flood: 0xffc888, floodI: 0.72, gradY: [g, g + 52], roughness: 0.85 });
   const clockM = texMat(toTex(clockCanvas()), { winI: 0.5, roughness: 0.5 });

@@ -43,7 +43,7 @@ export function buildUnion(ctx) {
   const roofMat = plain(0xe6e6e3, 0.75, 0.05); const ledMat = night({ color: 0x3a3a3a, emissive: 0xd8ecff, emissiveIntensity: 1.6 });
 
   // ---------------- 圆方 Elements 基座
-  { const L = ctx.find('elements')[0]; if (L) { const g = grp(ctx, 'elements'); const { ring } = podiumMesh(g, L.r[0], Y0, POD, 71, 'elements'); const c = centroid(ring);
+  { const L = ctx.byId('w1415166820') || ctx.find('elements')[0]; if (L) { const g = grp(ctx, 'elements'); const { ring } = podiumMesh(g, L.r[0], Y0, POD, 71, 'elements'); const c = centroid(ring);
     const sgn = textPlane('圓方 ELEMENTS', 34, 5.2, { w: 1024, h: 160, size: 92, color: '#ffffff', glow: 1.6 }); sgn.position.set(c[0] + 150, Y0 + 20, c[1] - 196); sgn.rotation.y = 0.55; g.add(sgn); STATS.add(2, 1);
     ctx.register({ key: 'elements', id: L.id, name: '圆方（Elements）', nameEn: 'Elements', height: 30, year: '2007', levels: '4', desc: '九龙站上盖 Union Square 的大型商场，2007 年 10 月开业，位于各住宅塔楼的基座之内，以金、木、水、火、土五大元素为主题分区，并连通机场快线九龙站。', group: g, lines: [], focus: vec(c[0], 16, c[1]) }); n++; } }
 
@@ -75,7 +75,7 @@ export function buildUnion(ctx) {
     roofs.mesh(roofMat, g, true, 'arch-roof'); leds.mesh(ledMat, g, false, 'arch-led'); } }
 
   // ---------------- 擎天半岛 Sorrento（第 1/2/3/5/6 座 + 基座 w25608839）
-  { const all = ctx.find('sorrento'); const Ls = all.filter((l) => l.h > 60); const pod = all.find((l) => l.h <= 60);
+  { const all = ctx.find('sorrento'); const Ls = all.filter((l) => l.h > 60); const pod = ctx.byId('w25608839');
     if (Ls.length) { const g = grp(ctx, 'sorrento'); const roofs = new MB(), leds = new MB();
       const style = { wall: 0xcdb68e, wallTop: 0xf0e9db, bandH: 0.25, glass: 0x5b8b7c, glass2: 0x9fc7b2, glassVar: 0.5, mullion: 0.1, balcony: true, lit: 0.32, litColors: WARM, line: 0xe8dfcf };
       const no = { w200726103: '1', w200720178: '2', w200720170: '3', w200720177: '5', w200720176: '6' };

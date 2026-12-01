@@ -1,6 +1,6 @@
 // 香港太空馆：东翼蛋形穹顶（"菠萝包"，米色方砖 + 斜向铜线格，1980 年）与西翼（展览厅/入口）。
 import * as THREE from 'three';
-import { Parts, walls, cap, lit, texMat, canvasOf, toTex, offsetRing, V, ringBBox, ringCentroid } from './lib.js';
+import { Parts, vc, walls, cap, lit, texMat, canvasOf, toTex, offsetRing, V, ringBBox, ringCentroid } from './lib.js';
 import { sign, glass, std } from '../../core/mats.js';
 
 // 蛋壳贴图：4 m × 4 m 一块，米色方砖 + 斜向分格线
@@ -22,7 +22,7 @@ export function buildSpaceMuseum(ctx, list) {
   const r0 = egg.r[0]; const bb = ringBBox(r0); const [cx, cz] = [(bb.x0 + bb.x1) / 2, (bb.z0 + bb.z1) / 2]; const base = 3.2;
   const domeTex = shell.clone(); domeTex.needsUpdate = true; domeTex.repeat.set(Math.round(Math.PI * (bb.w + bb.d) / 4), 5);
   const domeM = texMat(domeTex, { flood: 0xf2e4ff, floodI: 0.55, roughness: 0.7 });
-  const plinthM = lit(0xcfc8b6, { flood: 0xffeacc, floodI: 0.6 });
+  const plinthM = vc(0xcfc8b6, { flood: 0xffeacc, floodI: 0.5, roughness: 0.85 });
   const gPl = P.g(plinthM); walls(gPl, r0, g, g + base, {}); cap(gPl, [r0], g + base, { want: [0, -1, 0] });
   // 穹顶几何：半椭球，向上略收（蛋形）
   const geo = new THREE.SphereGeometry(1, 72, 20, 0, Math.PI * 2, 0, Math.PI / 2); const rx = bb.w / 2 - 0.3, rz = bb.d / 2 - 0.3, ry = H - base;

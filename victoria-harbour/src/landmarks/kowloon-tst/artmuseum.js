@@ -1,13 +1,13 @@
 // 香港艺术馆：灰色石材横带 + 面向海一侧的"视幻"方格铝板幕墙与玻璃新翼（2019 年翻新，建筑署）。
 import * as THREE from 'three';
-import { Parts, walls, cap, lit, texMat, facMat, tileSet, canvasOf, toTex, offsetRing, V, ringArea, ringBBox } from './lib.js';
+import { Parts, vc, walls, cap, lit, texMat, facMat, tileSet, canvasOf, toTex, offsetRing, V, ringArea, ringBBox } from './lib.js';
 import { glass, std, sign } from '../../core/mats.js';
 
-// 视幻方格幕墙：24 m × 24 m 一块（6×6 格，每格 4 m）
+// 视幻方格幕墙：24 m × 24 m 一块（12×12 格，每格 2 m），明暗差较小
 function opArtCanvas() {
   return canvasOf(512, 512, (x) => {
-    const s = 512 / 6; const shades = [236, 214, 190, 168, 205, 224];
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) { const k = shades[(i * 2 + j * 3 + ((i * j) % 4)) % shades.length]; x.fillStyle = `rgb(${k},${k - 4},${k - 12})`; x.fillRect(i * s, j * s, s, s); x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(i * s, j * s + s - 2, s, 2); x.fillRect(i * s + s - 2, j * s, 2, s); }
+    const N = 12, s = 512 / N; const shades = [240, 232, 224, 214, 206, 228];
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) { const k = shades[(i * 5 + j * 3 + ((i * j) % 5)) % shades.length]; x.fillStyle = `rgb(${k},${k - 3},${k - 10})`; x.fillRect(i * s, j * s, s, s); x.fillStyle = 'rgba(0,0,0,0.16)'; x.fillRect(i * s, j * s + s - 1, s, 1); x.fillRect(i * s + s - 1, j * s, 1, s); }
   });
 }
 // 灰色石材横带
@@ -21,10 +21,10 @@ export function buildArtMuseum(ctx, list) {
   const ring = L.r.map((r) => ({ r, a: Math.abs(ringArea(r)) })).sort((p, q) => q.a - p.a)[0].r;
   const P = new Parts();
   const opTex = toTex(opArtCanvas()); opTex.repeat.set(1, 1); const bandT = toTex(bandCanvas());
-  const opM = texMat(opTex, { flood: 0xe8f0ff, floodI: 0.6, gradY: [g, g + 22], roughness: 0.7 });
-  const bandM = texMat(bandT, { flood: 0xe8f0ff, floodI: 0.55, roughness: 0.8 });
+  const opM = texMat(opTex, { flood: 0xe8f0ff, floodI: 0.5, gradY: [g, g + 22], roughness: 0.7 });
+  const bandM = texMat(bandT, { flood: 0xe8f0ff, floodI: 0.5, roughness: 0.8 });
   const glassWing = facMat(tileSet('glass', { seed: 5, cols: 6, rows: 5, bay: 2.5, floor: 3.6, mullionC: [70, 74, 78], lit: 0.55, skyTop: [120, 136, 150], skyBot: [40, 50, 62] }), { winI: 1.3, color: 0xdfe6ee });
-  const roofM = lit(0x8a8782, {});
+  const roofM = vc(0x8a8782, {});
   const gOp = P.g(opM), gBand = P.g(bandM), gGlass = P.g(glassWing), gRoof = P.g(roofM);
   // 立面：临海的南面与东端用方格幕墙；x ≥ 857 的尖端为玻璃新翼；其余为石材横带
   const bb = ringBBox(ring); const n = ring.length;

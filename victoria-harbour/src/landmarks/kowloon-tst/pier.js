@@ -1,17 +1,17 @@
 // 尖沙咀天星码头（1957 年，维多利亚式白墙绿饰边、屋顶小钟楼）与九龙公众码头（带顶棚的海滨码头）。
 import * as THREE from 'three';
-import { Parts, walls, cap, lit, facMat, tileSet, cylinder, V, offsetRing, rotRect, resample, disc } from './lib.js';
+import { Parts, vc, walls, cap, lit, facMat, tileSet, cylinder, V, offsetRing, rotRect, resample, disc } from './lib.js';
 import { sign } from '../../core/mats.js';
 
 function pierMats() {
   return {
-    white: lit(0xf3f1ea, { flood: 0xfff0d8, floodI: 0.55, roughness: 0.7 }),
-    green: lit(0x1d5b3c, { flood: 0xffe8c8, floodI: 0.3, roughness: 0.7 }),
+    white: vc(0xf3f1ea, { flood: 0xfff0d8, floodI: 0.5, roughness: 0.85 }),
+    green: vc(0x1d5b3c, { flood: 0xfff0d8, floodI: 0.5, roughness: 0.85 }),
     win: facMat(tileSet('stone', { seed: 21, cols: 8, rows: 2, bay: 2.4, floor: 4.0, wall: 236, winW: 0.56, winH: 0.62, winTop: 0.2, frameC: 250, lit: 0.6, coolRatio: 0.1 }), { winI: 1.4 }),
-    rail: lit(0xe8e6e0, { roughness: 0.5, metalness: 0.2 }),
-    concrete: lit(0x8d8a82, { roughness: 0.95 }),
-    pile: lit(0x4b3b2c, { roughness: 0.95 }),
-    dark: lit(0x1b1b1b, { roughness: 0.6 }),
+    rail: vc(0xe8e6e0, { roughness: 0.5, metalness: 0.2 }),
+    concrete: vc(0x8d8a82, { flood: 0xfff0d8, floodI: 0.5, roughness: 0.85 }),
+    pile: vc(0x4b3b2c, { flood: 0xfff0d8, floodI: 0.5, roughness: 0.85 }),
+    dark: vc(0x1b1b1b, { flood: 0xfff0d8, floodI: 0.5, roughness: 0.85 }),
   };
 }
 // 码头候船室：下部绿色墙裙 + 白墙，上层带窗，屋顶女儿墙

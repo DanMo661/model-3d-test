@@ -1,0 +1,8 @@
+[
+  { "n": "a1_tst_night",  "q": "hud=0&time=night" },
+  { "n": "a2_tst_dusk",   "q": "hud=0&time=dusk" },
+  { "n": "a3_tst_day",    "q": "hud=0&time=day" },
+  { "n": "a4_central_day", "q": "hud=0&time=day&cx=-120&cy=40&cz=560&tx=-500&ty=80&tz=1000&fov=60" },
+  { "n": "a5_wanchai_night", "q": "hud=0&time=night&cx=1000&cy=60&cz=520&tx=990&ty=120&tz=1000&fov=60" },
+  { "n": "a6_peak_night", "q": "hud=0&time=night&cam=peak" }
+]

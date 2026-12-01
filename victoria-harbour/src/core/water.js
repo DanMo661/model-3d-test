@@ -37,7 +37,7 @@ void main() {
   vec3 n = waveNormal(vWPos.xz, uTime, dist);
   vec3 v = normalize(cam - vWPos);
   float distAtten = 1.0 / (1.0 + dist * 0.012);
-  vec4 uv = vUv; uv.xy += n.xz * 0.22 * distAtten * uv.w;
+  vec4 uv = vUv; uv.xy += n.xz * 0.13 * distAtten * uv.w;
   vec3 refl = texture2DProj(tDiffuse, uv).rgb;
   float F = 0.02 + 0.98 * pow(1.0 - max(dot(n, v), 0.0), 5.0);
   vec3 base = mix(vec3(0.012, 0.03, 0.03), vec3(0.045, 0.075, 0.07), 1.0 - uNight) * (0.5 + 0.5 * (1.0 - uDusk));
@@ -57,7 +57,20 @@ export function buildWater(scene, renderer) {
   Object.assign(water.material.uniforms, bindShared({ uFog: U.uFog, uHorizon: U.uHorizon, uFogD: { value: 0.00013 }, uDebug: { value: dbg } }));
   water.rotation.x = -Math.PI / 2; water.scale.set(60000, 60000, 1); water.position.y = 0; water.frustumCulled = false; water.raycast = () => {}; water.renderOrder = -1; water.name = 'water';
   scene.add(water);
-  let enabled = true, scale = 0.6;
+  let enabled = true, scale = 0.6, skipN = 0;
+  // 反射贴隔帧更新的两种情形（画面上察觉不到，但省一半绘制）：
+  //   ① 相机远离水面（山顶/空中机位）：水面占比小且涟漪细微；② 相机静止：纹理矩阵不变，只是动态物体的倒影以半帧率更新。
+  const obr = water.onBeforeRender.bind(water);
+  const lastP = new THREE.Vector3(1e9, 0, 0), lastQ = new THREE.Quaternion(), qTmp = new THREE.Quaternion();
+  water.onBeforeRender = (renderer, scene, camera, geometry, material, group) => {
+    const far = camera.position.y > 120;
+    camera.getWorldQuaternion(qTmp);
+    const still = lastP.distanceToSquared(camera.position) < 0.0025 && Math.abs(lastQ.dot(qTmp)) > 0.999995;
+    if ((far || still) && (++skipN & 1)) return;
+    lastP.copy(camera.position); lastQ.copy(qTmp);
+    obr(renderer, scene, camera, geometry, material, group);
+  };
+  let lastCamY = 0;
   function setSize(w, h) { water.getRenderTarget().setSize(Math.max(64, Math.round(w * scale)), Math.max(64, Math.round(h * scale))); }
-  return { mesh: water, update(camera) { water.material.uniforms.uFogD.value = scene.fog.density; water.visible = enabled; }, rt: water.getRenderTarget(), setSize, set enabled(v) { enabled = v; }, get enabled() { return enabled; }, set scale(v) { scale = v; }, debug: () => ({ ok: true }) };
+  return { mesh: water, update(camera) { water.material.uniforms.uFogD.value = scene.fog.density; lastCamY = camera.position.y; water.visible = enabled; }, rt: water.getRenderTarget(), setSize, debug: () => ({ ok: true }), set enabled(v) { enabled = v; }, get enabled() { return enabled; }, set scale(v) { scale = v; } };
 }

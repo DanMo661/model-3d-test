@@ -61,7 +61,8 @@ export function track(pts, closed = false, step = 2) {
     const w = cum[j + 1] > cum[j] ? (s - cum[j]) / (cum[j + 1] - cum[j]) : 0;
     xs[i] = P[j][0] + (P[j + 1][0] - P[j][0]) * w; zs[i] = P[j][1] + (P[j + 1][1] - P[j][1]) * w;
   }
-  for (let i = 0; i <= m; i++) { const a = Math.max(0, i - 1), b = Math.min(m, i + 1); hs[i] = bearingOf(xs[b] - xs[a], zs[b] - zs[a]); }
+  // 切向用 ±4 个采样的弦方向估计（约 6–8 m 基线），抑制折线重采样带来的航向抖动
+  for (let i = 0; i <= m; i++) { const a = Math.max(0, i - 4), b = Math.min(m, i + 4); hs[i] = bearingOf(xs[b] - xs[a], zs[b] - zs[a]); }
   if (closed) { hs[0] = hs[1]; hs[m] = hs[0]; }
   const at = (s, out) => { const o = out || { x: 0, z: 0, h: 0 }; let q = (s / len) * m; q = closed ? ((q % m) + m) % m : Math.max(0, Math.min(m, q)); const i = Math.min(m - 1, Math.floor(q)), f = q - i; o.x = xs[i] + (xs[i + 1] - xs[i]) * f; o.z = zs[i] + (zs[i + 1] - zs[i]) * f; o.h = lerpAng(hs[i], hs[i + 1], f); return o; };
   return { xs, zs, hs, m, len, closed, at };
@@ -96,17 +97,44 @@ export const BERTH = {
 // ---------------------------------------------------------------- 天星小轮：尖沙咀 ↔ 中环（西北侧泊位，出港即直指中环）
 export function ferryTrack(a, b, outA = 70, outB = 70) {
   const da = dirOf(a.axis), db = dirOf(b.axis);
-  const pts = [a.p, add(a.p, da, outA * 0.5), add(a.p, da, outA), add(b.p, db, outB), add(b.p, db, outB * 0.5), b.p];
-  return track(catmull(pts, false, 2), false, 1.5);
+  const pts = [a.p, add(a.p, da, outA * 0.5), add(a.p, da, outA), add(a.p, da, outA * 1.6), add(b.p, db, outB * 1.6), add(b.p, db, outB), add(b.p, db, outB * 0.5), b.p];
+  return lanePair(track(catmull(pts, false, 2), false, 1.5), 'cen');
 }
-// 尖沙咀 ↔ 湾仔（东南侧泊位）：先向西南驶离 160 m，再左转 R=100 转向东南，直驶湾仔
+// 尖沙咀 ↔ 湾仔（东南侧泊位）：沿泊位轴线向西南驶离 70 m，随即左转 R=100 转向东南，直驶湾仔
 export function wanchaiTrack(b) {
   const a = BERTH.tstB, d = dirOf(a.axis);
-  const P1 = add(a.p, d, 70), P2 = add(a.p, d, 160);
+  const P1 = add(a.p, d, 35), P2 = add(a.p, d, 70);
   const turn = arc(P2, a.axis, 131 - a.axis, 100, 8);
   const db = dirOf(b.axis);
-  const pts = [a.p, add(a.p, d, 35), P1, P2, ...turn.slice(1), add(b.p, db, 130), add(b.p, db, 60), b.p];
-  return track(catmull(pts, false, 2), false, 1.5);
+  const pts = [a.p, add(a.p, d, 35), P1, P2, ...turn.slice(1), add(b.p, db, 200), add(b.p, db, 130), add(b.p, db, 60), add(b.p, db, 25), b.p];
+  return lanePair(track(catmull(pts, false, 2), false, 1.5), 'wan');
+}
+// 平滑阶梯
+export const smooth = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+// 航道偏移：沿基准航迹（沿其行进方向的右侧为正）按 distFn(s) 偏移，生成新航迹
+export function offsetTrack(tr, distFn) {
+  const pts = []; const o = {}; const oA = { x: 0, z: 0, h: 0 }, oB = { x: 0, z: 0, h: 0 };
+  for (let s = 0; s <= tr.len; s += 1.25) { tr.at(s, o); const d = distFn(s); const h = (Math.abs(d) < 1e-6 && Math.abs(distFn(Math.min(tr.len, s + 1.25))) < 1e-6) ? o.h : tangentAt(tr, s, 8, oA, oB); const hr = h * D2R; pts.push([o.x + Math.cos(hr) * d, o.z + Math.sin(hr) * d]); }
+  tr.at(tr.len, o); pts.push([o.x, o.z]);
+  return track(pts, false, 1.5);
+}
+// 基准航迹在 s 处的切向（±w 米弦方向），用于偏移方向
+function tangentAt(tr, s, w, oA, oB) { tr.at(Math.max(0, s - w), oA); tr.at(Math.min(tr.len, s + w), oB); return bearingOf(oB.x - oA.x, oB.z - oA.z); }
+// 天星小轮双向航道（往返分道，避免迎面相遇）。偏移量以基准航迹行进方向的右侧为正；横向偏移按 ≥4:1 的渐变长度过渡（40 m 偏移用 200 m）。
+// 尖沙咀出口处中环线（码头南臂西北侧泊位）与湾仔线（东南侧泊位）的泊位轴线相距仅 20–33 m，前 100 m 不偏移（各自沿泊位轴线），
+// 湾仔线出港 70 m 后左转向东南即离开走廊；两线各自离开尖沙咀 100 m 后再分道。
+export function lanePair(base, kind = 'cen') {
+  const L = base.len; const sm = smooth;
+  if (kind === 'cen') {
+    // 中环线：去程全程靠右 +50；回程在尖沙咀走廊外 100–250 m 先靠左 +20（避开湾仔线转弯外侧），离开走廊后回到右侧 -40
+    const r = (s) => sm((s - 60) / 160) * sm((L - s - 60) / 160);
+    const inC = (s) => (s < 100 ? 0 : s < 250 ? 20 * sm((s - 100) / 60) : s < 450 ? 20 - 60 * sm((s - 250) / 200) : -40) * sm((s - 60) / 160) * (1 - sm((s - (L - 100)) / 40));
+    return { base, out: offsetTrack(base, (s) => 50 * sm((s - 60) / 140) * sm((L - s - 60) / 160)), inn: offsetTrack(base, inC) };
+  }
+  // 湾仔线：转弯段（离尖沙咀 70–230 m）去程靠弯道外侧 +15、回程靠内侧 -15（去程外侧自 100 m 后才展开，避开中环线）；东南直段 ±40；两端渐变为 0
+  const outOff = (s) => (15 * sm((s - 90) / 80) + 25 * sm((s - 230) / 170)) * sm((L - s - 100) / 200);
+  const inOff = (s) => -(15 * sm((s - 55) / 75) + 25 * sm((s - 250) / 200) * sm((s - 55) / 75)) * (1 - sm((s - (L - 300)) / 200));
+  return { base, out: offsetTrack(base, outOff), inn: offsetTrack(base, inOff) };
 }
 
 // ---------------------------------------------------------------- 天星维港游（世星）：维港中段南水域环航（不靠泊）
@@ -135,7 +163,7 @@ export function sunFerryRoute(berth, opts = {}) {
 }
 
 // ---------------------------------------------------------------- 帆船（张保仔号/鸭灵号）游弋环线
-export const JUNK_LOOP = track(ellipse([380, 210], 200, 80, 228, 200, 1), true, 2);
+export const JUNK_LOOP = track(ellipse([350, 240], 200, 80, 228, 200, 1), true, 2);
 
 // ---------------------------------------------------------------- 其它船只环线（避免与渡轮航线交叉）
 export const TAXI_LOOP = track(ellipse([50, -290], 200, 60, 228, 160, 1), true, 1.5);    // 水上的士：渡轮航线西北侧

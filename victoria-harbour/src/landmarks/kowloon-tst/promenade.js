@@ -1,6 +1,6 @@
 // 尖沙咀海滨长廊 / 星光大道：沿海岸线的木/石铺步道、向海一侧的白色护栏、暖色路灯、长椅与棕榈树（实例化）。
 import * as THREE from 'three';
-import { Parts, Geo, lit, texMat, canvasOf, toTex, strut, V, rng, mat4, instanced, cylinder } from './lib.js';
+import { Parts, Geo, vc, lit, texMat, canvasOf, toTex, strut, V, rng, mat4, instanced, cylinder } from './lib.js';
 import { std } from '../../core/mats.js';
 
 // 海岸线点列（场景坐标，米）：天星码头 → 文化中心 → 太空馆 → K11 MUSEA
@@ -25,8 +25,8 @@ export function buildPromenade(ctx) {
   // 材料
   const paveTex = toTex(canvasOf(256, 256, (x) => { x.fillStyle = '#cfc8ba'; x.fillRect(0, 0, 256, 256); for (let i = 0; i < 256; i += 64) { x.fillStyle = 'rgba(70,60,50,0.3)'; x.fillRect(i, 0, 2, 256); x.fillRect(0, i, 256, 2); } for (let i = 0; i < 700; i++) { x.fillStyle = `rgba(${150 + Math.random() * 80},${140 + Math.random() * 70},${125 + Math.random() * 60},0.2)`; x.fillRect(Math.random() * 256, Math.random() * 256, 5, 3); } })); paveTex.repeat.set(1, 1);
   const paveM = texMat(paveTex, { roughness: 0.9, flood: 0xffd9a8, floodI: 0.22 });
-  const deckSideM = lit(0x8d8a82, { roughness: 0.95 });
-  const pileM = lit(0x4a3c2e, { roughness: 0.95 });
+  const deckSideM = vc(0x8d8a82, { roughness: 0.85 });
+  const pileM = vc(0x4a3c2e, { roughness: 0.85 });
   const whiteM = lit(0xf2f1ec, { roughness: 0.5, flood: 0xffe6c4, floodI: 0.35, side: THREE.DoubleSide });
   const poleM = lit(0x3a3a3a, { roughness: 0.5, metalness: 0.5 });
   const lampM = std({ color: 0xfff1d6, roughness: 0.4, emissive: 0xffc880, emissiveIntensity: 2.6 });
@@ -41,8 +41,8 @@ export function buildPromenade(ctx) {
     gSide.quad(at(a, na, 5.5, g + 0.07), at(b, nb, 5.5, g + 0.07), at(b, nb, 5.5, 1.8), at(a, na, 5.5, 1.8), null, V(na[0], 0, na[1]));
     gSide.quad(at(a, na, 0.2, 1.8), at(b, nb, 0.2, 1.8), at(b, nb, 5.5, 1.8), at(a, na, 5.5, 1.8), null, V(0, -1, 0)); }
   for (let i = 0; i < d.length; i += 3) { const a = d[i], na = N[i]; P.add(pileM, cylinder(0.3, 0.28, 6.2, a[0] + na[0] * 4.6, -4.2, a[1] + na[1] * 4.6, 6, true)); }
-  // ---- 实例化构件：一段护栏（局部 x 0→1）= 立柱 + 3 道横杆 + 下部栏板
-  const R = new Parts(); const gW = R.g(whiteM); strut(gW, [0, 0, 0], [0, 1.1, 0], 0.09); for (const y of [1.08, 0.78, 0.5]) strut(gW, [0, y, 0], [1, y, 0], 0.06); gW.quad([0, 0.02, 0], [1, 0.02, 0], [1, 0.34, 0], [0, 0.34, 0], null, V(0, 0, 1)); gW.quad([0, 0.34, 0], [1, 0.34, 0], [1, 0.02, 0], [0, 0.02, 0], null, V(0, 0, -1));
+  // ---- 实例化构件：一段护栏（局部 x 0→1）= 立柱（方杆）+ 3 道横杆（双面薄片）+ 下部栏板（双面薄片）
+  const R = new Parts(); const gW = R.g(whiteM); strut(gW, [0, 0, 0], [0, 1.1, 0], 0.09); for (const y of [1.08, 0.78, 0.5]) gW.quad([0, y - 0.035, 0], [1, y - 0.035, 0], [1, y + 0.035, 0], [0, y + 0.035, 0], null, V(0, 0, 1)); gW.quad([0, 0.02, 0], [1, 0.02, 0], [1, 0.34, 0], [0, 0.34, 0], null, V(0, 0, 1));
   const railGeo = R.g(whiteM).build();
   const poleGeo = new THREE.CylinderGeometry(0.07, 0.11, 6.2, 6, 1, true).translate(0, 3.1, 0); const headGeo = new THREE.BoxGeometry(0.42, 0.34, 0.42).translate(0, 6.3, 0);
   const benchGeo = new THREE.BoxGeometry(1.9, 0.1, 0.5).translate(0, 0.45, 0); const legs = new THREE.BoxGeometry(0.08, 0.45, 0.46).translate(-0.8, 0.225, 0); const legs2 = legs.clone().translate(1.6, 0, 0);

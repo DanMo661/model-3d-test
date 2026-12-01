@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { MB, STATS, ccw, centroid, bbox, simplify, scaleRing, rect, rrect, xformRing, facade, facadeTex, plain, glassy, night, canvasTex, textPlane, PI, TAU, lerp, smoothstep } from './lib.js';
 import { vec } from '../../core/landmark-api.js';
+import { U } from '../../core/env.js';
 
 const grp = (ctx, name) => { const g = new THREE.Group(); g.name = name; ctx.root.add(g); return g; };
 const perim = (r) => r.reduce((s, p, i) => s + Math.hypot(p[0] - r[(i + r.length - 1) % r.length][0], p[1] - r[(i + r.length - 1) % r.length][1]), 0);
@@ -51,9 +52,9 @@ export function buildSportsPark(ctx) {
   const st = ctx.find('kaitaksports').find((l) => l.id === 'r13900176'); const ar = ctx.find('kaitaksports').find((l) => l.id === 'w1339751141'); const yg = ctx.find('kaitaksports').find((l) => l.id === 'w1037933568');
   if (!st && !ar && !yg) return 0; const g = grp(ctx, 'kaitaksports'); let n = 0;
   const pearl = new THREE.MeshStandardMaterial({ map: pearlTex(), roughness: 0.32, metalness: 0.45, envMapIntensity: 1.25, emissive: new THREE.Color(0x8f88c8), emissiveIntensity: 1 });
-  pearl.onBeforeCompile = (s) => { s.uniforms.uNight = (await0(U)); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * 0.35;'); }; pearl.customProgramCacheKey = () => 'kwpearl';
-  const glassMat = new THREE.MeshStandardMaterial({ color: 0x24424a, roughness: 0.15, metalness: 0.7, envMapIntensity: 1.4, emissive: new THREE.Color(0xbfe0d8) });
-  glassMat.onBeforeCompile = (s) => { s.uniforms.uNight = (await0(U)); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * 0.5;'); }; glassMat.customProgramCacheKey = () => 'kwspglass';
+  pearl.onBeforeCompile = (s) => { s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * 0.35;'); }; pearl.customProgramCacheKey = () => 'kwpearl';
+  const glassMat = new THREE.MeshStandardMaterial({ color: 0x16323a, roughness: 0.4, metalness: 0.2, envMapIntensity: 0.8, emissive: new THREE.Color(0xbfe0d8) });
+  glassMat.onBeforeCompile = (s) => { s.uniforms.uNight = U.uNight; s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * 0.5;'); }; glassMat.customProgramCacheKey = () => 'kwspglass';
   if (st) {
     const ring = simplify(ccw(st.r[0]), 1.5); const bb = bbox(ring); const c = [bb.cx, bb.cz]; const y0 = st.g; const Rx = bb.w / 2, Rz = bb.d / 2; const BASE = 14, TOP = st.h; const thS = PI * 0.75; // 主立面朝西南（海）
     const shell = new MB(); const NT = 72, NP = 12; const P = (th, ph) => [c[0] + Rx * Math.cos(ph) * Math.cos(th), y0 + BASE + TOP * Math.pow(Math.sin(ph), 0.95), c[1] + Rz * Math.cos(ph) * Math.sin(th)];
@@ -80,5 +81,3 @@ export function buildSportsPark(ctx) {
     ctx.register({ key: 'kaitaksports', id: yg.id, name: '启德青年运动场', nameEn: 'Kai Tak Youth Sports Ground', height: H, year: '2025', levels: '', desc: '启德体育园内的公众运动场，2025 年启用，设约 5,000 个座位的看台，供学校及社区体育活动使用。', group: g, lines: [['座位', '约 5,000']], focus: vec(c[0], 10, c[1]) }); n++; }
   return n;
 }
-import { U } from '../../core/env.js';
-const await0 = (u) => u.uNight;

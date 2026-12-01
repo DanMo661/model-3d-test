@@ -1,18 +1,18 @@
 // 海运大厦（1966 年，海港城邮轮码头）：面向维港的长条形横向线条立面、圆弧形东端、屋顶 2017 年 Foster + Partners 阶梯式加建。
 import * as THREE from 'three';
-import { Parts, walls, cap, lit, facMat, tileSet, cylinder, strut, V, offsetRing, ringBBox, resample } from './lib.js';
+import { Parts, vc, walls, cap, lit, facMat, tileSet, cylinder, strut, V, offsetRing, ringBBox, resample } from './lib.js';
 import { sign, glass } from '../../core/mats.js';
 
 export function buildOceanTerminal(ctx, list) {
   const L = list[0]; const g = L.g; const ring = L.r[0]; const H = L.h; // 24 m
   const P = new Parts();
-  const fac = facMat(tileSet('band', { seed: 31, cols: 16, rows: 4, bay: 3, floor: 6, band: 0.64, bandC: 238, mullionC: [150, 152, 154], lit: 0.5 }), { winI: 1.2, flood: 0xe8f0ff, floodI: 0.35 });
-  const slabM = lit(0xf0eee8, { flood: 0xf4f6ff, floodI: 0.5, roughness: 0.6 });
-  const concM = lit(0x8a8780, { roughness: 0.95 });
-  const pileM = lit(0x3e3228, { roughness: 0.95 });
-  const steelM = lit(0xe9e9e6, { roughness: 0.4, metalness: 0.5, flood: 0xffffff, floodI: 0.35 });
+  const fac = facMat(tileSet('band', { seed: 31, cols: 16, rows: 4, bay: 3, floor: 6, band: 0.64, bandC: 238, mullionC: [150, 152, 154], lit: 0.45 }), { winI: 1.0, flood: 0xe8f0ff, floodI: 0.25 });
+  const slabM = vc(0xf0eee8, { flood: 0xf4f6ff, floodI: 0.25, roughness: 0.85 });
+  const concM = vc(0x8a8780, { flood: 0xf4f6ff, floodI: 0.25, roughness: 0.85 });
+  const pileM = vc(0x3e3228, { flood: 0xf4f6ff, floodI: 0.25, roughness: 0.85 });
+  const steelM = vc(0xe9e9e6, { roughness: 0.4, metalness: 0.5, flood: 0xffffff, floodI: 0.35 });
   const extGlass = facMat(tileSet('glass', { seed: 41, cols: 6, rows: 1, bay: 3, floor: 4.5, mullionC: [120, 124, 128], lit: 0.6, skyTop: [150, 165, 180], skyBot: [50, 62, 76] }), { winI: 1.4 });
-  const roofM = lit(0xb9b6ae, { roughness: 0.95 });
+  const roofM = vc(0xb9b6ae, { flood: 0xf4f6ff, floodI: 0.25, roughness: 0.85 });
   const bb = ringBBox(ring);
   // 基座（码头结构，从海床到地面）与木桩
   const gC = P.g(concM); walls(gC, ring, -5, g, {}); cap(gC, [ring], g, { want: [0, -1, 0] });

@@ -112,11 +112,13 @@ export class MB {
       if (flip) this.i.push(A, B, C, A, C, D); else this.i.push(A, C, B, A, D, C); this.tris += 2; }
     if (o.caps) { const sg = flip ? -1 : 1; if (o.caps === true || o.caps === 'start') this.cap3d(sections[0].pts.map((q) => (q.length === 3 ? q : [q[0], sections[0].y, q[1]])), sg, o.capUv || 0.1); if (o.caps === true || o.caps === 'end') this.cap3d(sections[ns - 1].pts.map((q) => (q.length === 3 ? q : [q[0], sections[ns - 1].y, q[1]])), -sg, o.capUv || 0.1); }
   }
-  // 任意平面多边形封端：sign=+1 朝向顶点绕行的右手法线（Newell 法线），-1 反向
+  // 任意平面多边形封端：sign=+1 朝向顶点绕行的右手法线（Newell 法线），-1 反向；按最佳拟合平面投影后三角化（竖直截面也可用）
   cap3d(pts, sign = 1, uvScale = 0.1) {
     const m = pts.length; let n = [0, 0, 0]; for (let i = 0; i < m; i++) { const a = pts[i], b = pts[(i + 1) % m]; n[0] += (a[1] - b[1]) * (a[2] + b[2]); n[1] += (a[2] - b[2]) * (a[0] + b[0]); n[2] += (a[0] - b[0]) * (a[1] + b[1]); }
-    n = nrm(n); if (sign < 0) n = [-n[0], -n[1], -n[2]];
-    const c0 = pts[0]; let tris; try { tris = THREE.ShapeUtils.triangulateShape(pts.map((p) => new THREE.Vector2(p[0] - c0[0], p[2] - c0[2])), []); } catch { return; }
+    n = nrm(n); if (!isFinite(n[0]) || (n[0] === 0 && n[1] === 0 && n[2] === 0)) return; if (sign < 0) n = [-n[0], -n[1], -n[2]];
+    const c0 = pts[0]; const ref = Math.abs(n[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0]; const u = nrm(crs(n, ref)), v = crs(n, u);
+    const P2 = pts.map((p) => { const d = sub(p, c0); return new THREE.Vector2(dot(d, u), dot(d, v)); });
+    let tris; try { tris = THREE.ShapeUtils.triangulateShape(P2, []); } catch { return; }
     for (const t of tris) { const a = pts[t[0]], b = pts[t[1]], c = pts[t[2]]; const fn = crs(sub(b, a), sub(c, a)); if (Math.hypot(fn[0], fn[1], fn[2]) < 1e-7) continue;
       const ua = [a[0] * uvScale, a[1] * uvScale], ub = [b[0] * uvScale, b[1] * uvScale], uc = [c[0] * uvScale, c[1] * uvScale];
       if (dot(fn, n) >= 0) this.tri(a, b, c, [ua, ub, uc]); else this.tri(a, c, b, [ua, uc, ub]); }
@@ -187,20 +189,21 @@ export function facade(opts) {
   const m = new THREE.MeshStandardMaterial({ color: opts.color ?? 0xffffff, map: opts.map || null, emissiveMap: opts.emissiveMap || null, emissive: new THREE.Color(opts.emissive ?? 0xffffff), roughness: opts.roughness ?? 0.7, metalness: opts.metalness ?? 0.05, envMapIntensity: opts.envMapIntensity ?? 1.0, side: opts.side ?? THREE.FrontSide, transparent: !!opts.transparent, opacity: opts.opacity ?? 1, flatShading: !!opts.flatShading });
   const night = opts.night ?? 1, show = !!opts.show, anim = opts.anim ?? 0, showI = opts.showI ?? 0.6, hasE = !!opts.emissiveMap; const gradY = opts.gradY || null; const wp = show || !!gradY;
   m.onBeforeCompile = (s) => {
-    s.uniforms.uNight = U.uNight; s.uniforms.uNightI = { value: night }; s.uniforms.uShowI = { value: showI }; s.uniforms.uTime = U.uTime; s.uniforms.uShow = U.uShow; s.uniforms.uShowT = U.uShowT;
+    s.uniforms.uNight = U.uNight; s.uniforms.uNightI = { value: night }; s.uniforms.uShowI = { value: showI }; s.uniforms.uTime = U.uTime; s.uniforms.uShow = U.uShow; s.uniforms.uShowT = U.uShowT; s.uniforms.uGradYK = { value: new THREE.Vector2(gradY ? gradY[0] : 0, gradY ? gradY[1] : 1) };
     let head = 'uniform float uNight; uniform float uNightI; uniform float uShowI;\n';
     if (wp) head += 'varying vec3 vWPosKw; varying vec3 vWNrmKw;\n';
+    if (gradY) head += 'uniform vec2 uGradYK;\n';
     if (show) head += 'uniform float uShow; uniform float uShowT;\n';
     if (anim > 0) head += 'uniform float uTime;\n';
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + head);
     if (wp) s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPosKw; varying vec3 vWNrmKw;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPosKw = (modelMatrix * vec4(transformed, 1.0)).xyz; vWNrmKw = normalize(mat3(modelMatrix) * normal);');
     let add = 'totalEmissiveRadiance *= uNightI * uNight;';
-    if (gradY) add += ` totalEmissiveRadiance *= (1.0 - smoothstep(${gradY[0].toFixed(2)}, ${gradY[1].toFixed(2)}, vWPosKw.y));`;
+    if (gradY) add += ` totalEmissiveRadiance *= (1.0 - smoothstep(uGradYK.x, uGradYK.y, vWPosKw.y));`;
     if (anim > 0 && hasE) add += '{ totalEmissiveRadiance *= 0.86 + 0.14 * sin(uTime * 1.1 + vEmissiveMapUv.y * 60.0); }';
     if (show) add += `{ float wv = sin(vWPosKw.x * 0.011 - uShowT * 2.2 + vWPosKw.z * 0.006); vec3 sc = 0.5 + 0.5 * cos(6.2831 * (wv + vec3(0.0, 0.33, 0.67)) + uShowT); totalEmissiveRadiance += sc * uShow * uShowI * (0.35 + 0.65 * abs(vWNrmKw.y)); }`;
     s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + add);
   };
-  m.customProgramCacheKey = () => `kwf|${show}|${anim > 0}|${showI}|${!!gradY}`;
+  m.customProgramCacheKey = () => `kwf|${show}|${anim > 0}|${!!gradY}|${hasE}`;   // showI/night/gradY 走 uniform，不进缓存键
   return m;
 }
 
@@ -226,32 +229,36 @@ export function led(color, intensity = 2.0) {
   return m;
 }
 
-/** 纯色 PBR（不发光） */
-export const plain = (color, roughness = 0.8, metalness = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 1.0, ...extra });
-/** 反光玻璃（不发光） */
-export const glassy = (color, roughness = 0.15, metalness = 0.6) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 1.3 });
-
+/** 纯色 PBR（不发光；同参数共用实例，便于静态合批） */
+const _plainCache = new Map();
+export function plain(color, roughness = 0.8, metalness = 0, extra = {}) { const k = 'p|' + color + '|' + roughness + '|' + metalness + '|' + JSON.stringify(extra); if (_plainCache.has(k)) return _plainCache.get(k); const m = new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 1.0, ...extra }); _plainCache.set(k, m); return m; }
+/** 反光玻璃（不发光；同参数共用实例） */
+const _glassCache = new Map();
+export function glassy(color, roughness = 0.15, metalness = 0.6) { const k = 'g|' + color + '|' + roughness + '|' + metalness; if (_glassCache.has(k)) return _glassCache.get(k); const m = new THREE.MeshStandardMaterial({ color, roughness, metalness, envMapIntensity: 1.3 }); _glassCache.set(k, m); return m; }
 // ---------------------------------------------------------------- 更多材质
 let _white = null;
 function whiteTex() { if (_white) return _white; const d = new Uint8Array([255, 255, 255, 255]); const t = new THREE.DataTexture(d, 1, 1); t.needsUpdate = true; return (_white = t); }
-/** LED 媒体幕墙：白天为深色陶瓷管竖线立面，夜间显示缓慢流动的抽象影像（程序化，仅随 uNight 点亮） */
-export function ledScreen({ base = 0x24483a, glow = 1.0, lines = 90, speed = 0.05 } = {}) {
+/** LED 媒体幕墙：白天为深色陶瓷管竖线立面，夜间显示缓慢流动的抽象影像（程序化，仅随 uNight 点亮）。
+ *  scale：影像图案倍率（越大越细）；key：同参数共用材质实例的缓存键 */
+const _ledScreens = new Map();
+export function ledScreen({ base = 0x24483a, glow = 1.0, lines = 90, speed = 0.05, scale = 1.0, key = 'a' } = {}) {
+  const ck = [base, glow, lines, speed, scale].join('|'); if (_ledScreens.has(ck)) return _ledScreens.get(ck);
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, map: whiteTex(), roughness: 0.5, metalness: 0.15 });
   m.onBeforeCompile = (s) => {
-    s.uniforms.uNight = U.uNight; s.uniforms.uTime = U.uTime; s.uniforms.uGlow = { value: glow }; s.uniforms.uLines = { value: lines }; s.uniforms.uBase = { value: new THREE.Color(base) }; s.uniforms.uSpeed = { value: speed };
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uTime; uniform float uGlow; uniform float uLines; uniform vec3 uBase; uniform float uSpeed;')
+    s.uniforms.uNight = U.uNight; s.uniforms.uTime = U.uTime; s.uniforms.uGlow = { value: glow }; s.uniforms.uLines = { value: lines }; s.uniforms.uBase = { value: new THREE.Color(base) }; s.uniforms.uSpeed = { value: speed }; s.uniforms.uScale = { value: scale };
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform float uTime; uniform float uGlow; uniform float uLines; uniform vec3 uBase; uniform float uSpeed; uniform float uScale;')
       .replace('#include <color_fragment>', `#include <color_fragment>
 { vec2 kUv = vMapUv; float kLn = 0.5 + 0.5 * sin(kUv.x * uLines * 6.2831); diffuseColor.rgb = mix(uBase * 0.7, uBase * 1.25, kLn); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 { vec2 kUv = vMapUv; float kT = uTime * uSpeed; float kLn = 0.5 + 0.5 * sin(kUv.x * uLines * 6.2831);
-  vec2 kp = vec2(kUv.x * 3.0 + kT, kUv.y * 1.6 - kT * 0.6);
+  vec2 kp = vec2(kUv.x * 3.0 * uScale + kT, kUv.y * 1.6 * uScale - kT * 0.6);
   float kw = sin(kp.x * 6.2831 + sin(kp.y * 3.1 + kT * 2.0) * 1.5); float kv = sin(kp.y * 4.4 - kT * 1.5 + sin(kp.x * 2.3) * 1.2);
   vec3 kc = mix(vec3(0.12, 0.5, 0.42), vec3(0.95, 0.86, 0.62), smoothstep(-0.6, 0.7, kw)); kc = mix(kc, vec3(0.9, 0.32, 0.26), smoothstep(0.5, 0.9, kv) * 0.7);
   kc = mix(kc, vec3(1.0), smoothstep(0.8, 1.0, sin(kUv.y * 9.0 + kT * 3.0) * 0.5 + 0.5) * 0.35);
   totalEmissiveRadiance += kc * uNight * uGlow * (0.55 + 0.45 * kLn); }`);
   };
-  m.customProgramCacheKey = () => 'kwledscreen';
-  return m;
+  m.customProgramCacheKey = () => 'kwledscreen' + ck;
+  _ledScreens.set(ck, m); return m;
 }
 
 // ---------------------------------------------------------------- 植栽 / 灯杆 / 屋顶弧板
@@ -268,9 +275,9 @@ export function makeTrees(parent, spots, name = 'trees') {
   const mesh = new THREE.InstancedMesh(geo, mat, spots.length); mesh.frustumCulled = false; mesh.name = name; mesh.receiveShadow = true; mesh.castShadow = false; mesh.raycast = () => {};
   const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
   spots.forEach(([x, y, z, sc, r], k) => { p.set(x, y, z); q.setFromAxisAngle(up, r * 6.283); s.set(sc, sc * (0.85 + r * 0.4), sc); m.compose(p, q, s); mesh.setMatrixAt(k, m); col.setHSL(0.24 + r * 0.07, 0.5, 0.2 + r * 0.08); mesh.setColorAt(k, col); });
-  mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; parent.add(mesh); STATS.tris += 48 * spots.length; STATS.meshes++; return mesh;
+  mesh.instanceMatrix.needsUpdate = true; if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true; parent.add(mesh); STATS.add(48 * spots.length); return mesh;
 }
-/** 路灯：poleMB/头部发光（nightMB）。返回灯头位置数组 */
+/** 路灯：poleMB（杆）/ headMB（夜间发光灯头）。返回灯头位置 */
 export function lampPost(poleMB, headMB, x, y, z, h = 8, r = 0.12) { poleMB.strut([x, y, z], [x, y + h, z], r, 4); headMB.box(x, z, y + h - 0.3, y + h + 0.25, 1.6, 0.6); return [x, y + h, z]; }
 /** 屋顶弧形檐板（Sorrento/天玺/君临天下等的 curved crown）：沿 dir 方向横跨屋顶，中部抬升 rise */
 export function arcCrown(mb, c, half, dir, yTop, rise, depth, thick = 1.4, lift = 0.8, perpOff = 0, segs = 10) {

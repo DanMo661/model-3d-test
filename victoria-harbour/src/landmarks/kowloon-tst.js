@@ -11,16 +11,17 @@ import { buildPromenade } from './kowloon-tst/promenade.js';
 import { buildPeninsula } from './kowloon-tst/peninsula.js';
 import { buildHarbourCity } from './kowloon-tst/harbourcity.js';
 import { buildTowers } from './kowloon-tst/towers.js';
-import { buildMosque, buildTstCentre, buildPodiumGarden } from './kowloon-tst/misc.js';
+import { buildMosque, buildTstCentre, buildEmpireCentre, buildPodiumGarden } from './kowloon-tst/misc.js';
 
 const BUILDERS = [
   ['promenade', buildPromenade],
   ['clocktower', buildClockTower], ['cultural', buildCultural], ['spacemuseum', buildSpaceMuseum], ['artmuseum', buildArtMuseum],
-  ['tstpier', buildPiers], ['klnpier', buildPiers], ['oceterm', buildOceanTerminal], ['k11musea', buildDockside], ['k11atelier', null], ['artus', null],
-  ['peninsula', buildPeninsula], ['ocecentre', buildHarbourCity], ['marcopolo', null], ['gateway', null], ['starhouse', buildTowers], ['langham', null],
-  ['silvercord', null], ['chinatk', null], ['chungking', null], ['masterpiece', null], ['isquare', null], ['theone', null],
-  ['klnmosque', buildMosque], ['tstcentre', buildTstCentre], ['empirecentre', null], ['podiumgarden', buildPodiumGarden],
+  ['tstpier', buildPiers], ['klnpier', buildPiers], ['oceterm', buildOceanTerminal], ['k11musea', buildDockside],
+  ['peninsula', buildPeninsula], ['ocecentre', buildHarbourCity], ['starhouse', buildTowers],
+  ['klnmosque', buildMosque], ['tstcentre', buildTstCentre], ['empirecentre', buildEmpireCentre], ['podiumgarden', buildPodiumGarden],
 ];
+// 说明：buildHarbourCity 同时处理 ocecentre / marcopolo / gateway；buildDockside 同时处理 k11musea / artus / k11atelier；
+// buildTowers 同时处理 starhouse / langham / silvercord / chinatk / chungking / masterpiece / isquare / theone。
 
 export function build(ctx) {
   let n = 0;

@@ -42,7 +42,8 @@ export function buildStarFerry(nameEn) {
   P.add(M.white, band(xs, hb, SF.Y_TOP, SF.Y_DECK));
   P.add(M.white, slab([...xs.map((x) => [x, hb(x)]), ...xs.slice().reverse().map((x) => [x, -hb(x)])], SF.Y_DECK));
   // 下层客舱内部（透过开窗可见，夜间暖光）
-  P.add(M.warmSoft, box(30.4, 1.9, 2 * (HB - 0.62)), { p: [0, 2.05, 0] });
+  const cabinMat = std({ color: 0x3a3632, roughness: 0.95, emissive: 0xffd9a0, emissiveIntensity: 1.3 });   // 下层客舱内部：白天偏暗，夜间暖光
+  P.add(cabinMat, box(30.4, 1.9, 2 * (HB - 0.62)), { p: [0, 2.05, 0] });
   for (const s of [1, -1]) { P.add(M.wood, box(29.5, 0.08, 0.45), { p: [0, 1.82, s * (HB - 1.1)] }); P.add(M.wood, box(29.5, 0.5, 0.06), { p: [0, 2.08, s * (HB - 0.9)] }); }
   // 上层客舱：两端封闭客舱（下白带 / 玻璃窗带 / 上白带）+ 中部开放
   const xc = xs.filter((x) => Math.abs(x) >= 9.5); const zw = (x) => Math.max(0.02, hb(x) - 0.06);

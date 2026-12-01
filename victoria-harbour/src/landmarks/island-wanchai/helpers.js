@@ -208,12 +208,13 @@ export function facadeMat(spec) {
   const mat = new THREE.MeshStandardMaterial({ map, emissiveMap: emap, emissive: new THREE.Color(0xffffff), emissiveIntensity: 1, roughness: s.roughness, metalness: s.metalness, envMapIntensity: s.envMapIntensity });
   const fid = ++FACADE_ID; const grad = s.gradY ? ` * (1.0 - smoothstep(${s.gradY[0].toFixed(2)}, ${s.gradY[1].toFixed(2)}, vWPos.y))` : '';
   mat.onBeforeCompile = (sh) => {
-    sh.uniforms.uNight = U.uNight; sh.uniforms.uFlood = { value: new THREE.Color(s.flood ?? 0x000000) }; sh.uniforms.uFloodI = { value: s.floodI };
+    sh.uniforms.uNight = U.uNight; sh.uniforms.uFlood = { value: new THREE.Color(s.flood ?? 0x000000) }; sh.uniforms.uFloodI = { value: s.floodI }; sh.uniforms.uLitI = { value: s.litI };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;').replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform vec3 uFlood; uniform float uFloodI; varying vec3 vWPos;')
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * ${s.litI.toFixed(3)};\n#ifdef USE_MAP\n totalEmissiveRadiance += uFlood * uFloodI * uNight${grad} * (0.3 + 1.2 * dot(diffuseColor.rgb, vec3(0.333)));\n#else\n totalEmissiveRadiance += uFlood * uFloodI * uNight${grad};\n#endif`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uNight; uniform vec3 uFlood; uniform float uFloodI; uniform float uLitI; varying vec3 vWPos;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance *= uNight * uLitI;\n#ifdef USE_MAP\n totalEmissiveRadiance += uFlood * uFloodI * uNight${grad} * (0.3 + 1.2 * dot(diffuseColor.rgb, vec3(0.333)));\n#else\n totalEmissiveRadiance += uFlood * uFloodI * uNight${grad};\n#endif`);
   };
-  mat.customProgramCacheKey = () => 'wc-facade-' + fid + '-' + s.litI + '-' + (s.gradY ? 'g' : 'n');
+  // 缓存键只包含真正写进着色器源码的差异（gradY）；亮灯强度走 uniform。之前键里带每个材质独有的 fid，导致每个材质都重新编译一份着色器程序。
+  mat.customProgramCacheKey = () => 'wc-facade-' + (s.gradY ? 'g' + s.gradY.join(',') : 'n');
   FACADE_CACHE.set(key, mat); return mat;
 }
 export function facadeTile(s) { return [s.cols * s.du, s.rows * s.dv]; }

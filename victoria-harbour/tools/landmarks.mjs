@@ -6,6 +6,7 @@ import { RULES as R2 } from './rules/island-wanchai.mjs';
 import { RULES as R3 } from './rules/kowloon-tst.mjs';
 import { RULES as R4 } from './rules/kowloon-west.mjs';
 import { RULES as R5 } from './rules/extra.mjs';
+import { RULES as R6 } from './rules/island-north.mjs';
 
 const BASE = [
   // ---- 港岛 · 中环 / 金钟
@@ -100,4 +101,4 @@ const BASE = [
   ['kaitakcruise', { names: ['Kai Tak Cruise Terminal', '啟德郵輪碼頭'] }],
   ['kaitaksports', { names: ['Kai Tak Sports Park', '啟德體育園'] }],
 ];
-export const LANDMARK_RULES = [...BASE, ...R1, ...R2, ...R3, ...R4, ...R5];
+export const LANDMARK_RULES = [...BASE, ...R1, ...R2, ...R3, ...R4, ...R5, ...R6];

@@ -37,4 +37,16 @@ export const RULES = [
   ['whampoagdn', { id: 'w176278170' }], ['whampoagdn', { id: 'w176278171' }], ['whampoagdn', { id: 'w176278172' }], ['whampoagdn', { id: 'w176278173' }],
   ['whampoagdn', { id: 'w184475404' }], ['whampoagdn', { id: 'w184475405' }], ['whampoagdn', { id: 'w184475410' }], ['whampoagdn', { id: 'w184475412' }],
   ['whampoagdn', { id: 'w184475414' }], ['whampoagdn', { id: 'w184475416' }], ['whampoagdn', { id: 'w184475417' }], ['whampoagdn', { id: 'w184475419' }],
+  // ---- 地标轮廓内部的子建筑（基座/站台/屋顶多边形等），交给同一地标的精细模型处理，避免与通用楼群体量重叠
+  ['mplus', { id: 'w1001704136' }], ['mplus', { id: 'w1001704137' }],
+  ['palacemuseum', { id: 'w791245504' }], ['palacemuseum', { id: 'w1068799361' }], ['palacemuseum', { id: 'w1518633716' }], ['palacemuseum', { id: 'w1518634220' }],
+  ['hpmetropolis', { id: 'w33620549' }],
+  ['elements', { id: 'w200726094' }], ['elements', { id: 'w200726121' }], ['elements', { id: 'w200728341' }], ['elements', { id: 'w200728342' }], ['elements', { id: 'w1047822815' }], ['elements', { id: 'w1047822816' }], ['elements', { id: 'w1047822829' }], ['elements', { id: 'w1415166825' }], ['elements', { id: 'w1415651373' }],
+  ['whampoa', { id: 'w1237382697' }], ['whampoa', { id: 'w1237382701' }],
+  ['kaitaksports', { id: 'w1037933569' }], ['kaitaksports', { id: 'w1328817363' }], ['kaitaksports', { id: 'w1328456768' }],
+  // ---- 西九艺术公园内的小型配套（OSM 无高度，通用管线会把 office 默认成 60 m 高楼）
+  ['wkcdsmall', { id: 'w791242998' }],   // 西九艺术公园办事处 Art Park Management Office
+  ['wkcdsmall', { id: 'r14241228' }],    // 艺术展亭 Arts Pavilion
+  ['wkcdsmall', { id: 'w791243000' }], ['wkcdsmall', { id: 'w791243001' }], ['wkcdsmall', { id: 'w549702808' }], ['wkcdsmall', { id: 'w791242997' }], ['wkcdsmall', { id: 'w791242999' }], ['wkcdsmall', { id: 'w790792608' }],
+
 ];
